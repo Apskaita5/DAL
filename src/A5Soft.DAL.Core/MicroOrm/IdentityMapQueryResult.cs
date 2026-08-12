@@ -31,6 +31,11 @@ namespace A5Soft.DAL.Core.MicroOrm
             throw new NotSupportedException();
         }
 
+        internal override bool HasPrimaryKey(T instance)
+        {
+            throw new NotSupportedException();
+        }
+
         internal override void SetPrimaryKeyAutoIncrementValue(T instance, long nid)
         {
             throw new NotSupportedException();

@@ -244,7 +244,7 @@ namespace A5Soft.DAL.Core
         /// </summary>
         /// <typeparam name="T">a type of a business object to delete</typeparam>
         /// <param name="instance">an instance of the business object to delete</param>
-        Task<int> ExecuteDeleteAsync<T>(T instance) where T : class;
+        Task<int> ExecuteDeleteAsync<T>(T instance, bool skipIfNoPrimaryKey = false) where T : class;
 
         /// <summary>
         /// Deletes a business object of type T from the database.

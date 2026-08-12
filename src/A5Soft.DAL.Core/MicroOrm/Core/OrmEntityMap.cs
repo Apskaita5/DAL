@@ -406,8 +406,19 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <param name="instance">an instance of the business object to get the params for</param>
         public SqlParam[] GetParamsForDelete(T instance)
         {
-            if (instance.IsNull()) throw new ArgumentNullException(nameof(instance));
+            if (null == instance) throw new ArgumentNullException(nameof(instance));
             return new SqlParam[] { _identity.GetPrimaryKeyParamForUpdateWhere(instance, _identity.PrimaryKeyFieldName) };
+        }
+
+        /// <summary>
+        /// Gets a value indicating whether the <paramref name="instance"/> has a primary key set.
+        /// </summary>
+        /// <param name="instance">an instance of the business object to check the primary key for</param>
+        /// <returns>a value indicating whether the <paramref name="instance"/> has a primary key set</returns>
+        public bool HasPrimaryKey(T instance)
+        {
+            if (null == instance) throw new ArgumentNullException(nameof(instance));
+            return _identity.HasPrimaryKey(instance);
         }
 
         /// <summary>

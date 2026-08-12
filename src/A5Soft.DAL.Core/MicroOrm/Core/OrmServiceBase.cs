@@ -659,12 +659,14 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
         #region Delete Methods
 
-        /// <inheritdoc cref="o:IOrmService.ExecuteDeleteAsync{T}"/>
-        public async Task<int> ExecuteDeleteAsync<T>(T instance) where T : class
+        /// <inheritdoc cref="IOrmService.ExecuteDeleteAsync{T}"/>
+        public async Task<int> ExecuteDeleteAsync<T>(T instance, bool skipIfNoPrimaryKey = false) where T : class
         {
-            if (instance.IsNull()) throw new ArgumentNullException(nameof(instance));
+            if (null == instance) throw new ArgumentNullException(nameof(instance));
 
             var map = GetOrCreateMap<T>();
+
+            if (skipIfNoPrimaryKey && !map.HasPrimaryKey(instance)) return 0;
 
             var result = await Agent.ExecuteCommandRawAsync(
                 map.GetOrAddDeleteStatement(GetDeleteStatement),

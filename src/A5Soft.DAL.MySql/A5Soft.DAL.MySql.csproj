@@ -9,6 +9,7 @@
     <PackageProjectUrl>https://github.com/Apskaita5/DAL</PackageProjectUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <PackageTags>orm</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

@@ -9,6 +9,7 @@
     <Copyright>© Marius Dagys 2021</Copyright>
     <PackageProjectUrl>https://github.com/Apskaita5/DAL</PackageProjectUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageTags>orm</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

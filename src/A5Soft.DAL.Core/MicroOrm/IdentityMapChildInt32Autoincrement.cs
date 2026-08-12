@@ -51,6 +51,12 @@ namespace A5Soft.DAL.Core.MicroOrm
             return SqlParam.Create(PrimaryKeyFieldName, value.Value);
         }
 
+        internal override bool HasPrimaryKey(T instance)
+        {
+            var value = PrimaryKeyGetter(instance);
+            return value.HasValue && value.Value > 0;
+        }
+
         internal override void SetPrimaryKeyAutoIncrementValue(T instance, long nid)
         {
             PrimaryKeySetter(instance, (int)nid);

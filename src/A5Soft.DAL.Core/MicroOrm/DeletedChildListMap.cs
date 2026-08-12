@@ -61,7 +61,7 @@ namespace A5Soft.DAL.Core.MicroOrm
         /// a method to get a value of the mapped field for a class instance.
         /// </summary>
         private Func<TParent, List<TChild>> ValueGetter { get; }
-        
+
         #endregion
 
         /// <inheritdoc cref="IChildMap{TParent}.LoadChildAsync"/>
@@ -74,20 +74,21 @@ namespace A5Soft.DAL.Core.MicroOrm
         public async Task SaveChildAsync(TParent instance, object parentId, string userId, int? scope,
             bool scopeIsFlag, IOrmService service)
         {
-            if (service.IsNull()) throw new ArgumentNullException(nameof(service));
-            if (instance.IsNull()) throw new ArgumentNullException(nameof(instance));
+            if (null == service) throw new ArgumentNullException(nameof(service));
+            if (null == instance) throw new ArgumentNullException(nameof(instance));
 
             if (!UpdateScope.IsInUpdateScope(scope, scopeIsFlag)) return;
 
-            var childList = ValueGetter(instance) ?? new List<TChild>();
+            var childList = ValueGetter(instance);
+
+            if (null == childList || childList.Count < 1) return;
 
             foreach (var child in childList)
             {
-                _ = await service.ExecuteDeleteAsync(child);
+                _ = await service.ExecuteDeleteAsync(child, true);
             }
 
             childList.Clear();
         }
-
     }
 }

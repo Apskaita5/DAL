@@ -135,6 +135,13 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         internal abstract SqlParam GetPrimaryKeyParamForUpdateWhere(T instance, string paramName);
 
         /// <summary>
+        /// Gets a value indicating whether the <paramref name="instance"/> has a primary key set.
+        /// </summary>
+        /// <param name="instance">an instance of business object to check a primary key parameter for</param>
+        /// <returns>a value indicating whether the <paramref name="instance"/> has a primary key set</returns>
+        internal abstract bool HasPrimaryKey(T instance);
+
+        /// <summary>
         /// Sets an instance primary key value from the query result.
         /// </summary>
         /// <param name="instance"></param>
