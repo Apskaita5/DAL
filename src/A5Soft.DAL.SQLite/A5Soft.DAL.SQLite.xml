@@ -1,0 +1,569 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>A5Soft.DAL.SQLite</name>
+    </assembly>
+    <members>
+        <member name="M:A5Soft.DAL.SQLite.Extensions.IsEquivalentTo(A5Soft.DAL.Core.DbSchema.DbDataType,A5Soft.DAL.Core.DbSchema.DbDataType)">
+            <summary>
+            Returns true if the canonical DbDataTypes specified are equivalent for the SQLite engine,
+            otherwise - returns false.
+            </summary>
+            <param name="type1">the first type to compare</param>
+            <param name="type2">the second type to compare</param>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.Extensions.FieldSchemaMatch(A5Soft.DAL.Core.DbSchema.FieldSchema,A5Soft.DAL.Core.DbSchema.FieldSchema)">
+            <summary>
+            Returns true if the schemas of the specified fields are equivalent for the SQLite engine,
+            otherwise - returns false. Does not compare fields indexes.
+            </summary>
+            <param name="field1">the first field to compare</param>
+            <param name="field2">the second field to compare</param>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.Extensions.FieldIndexMatch(A5Soft.DAL.Core.DbSchema.FieldSchema,A5Soft.DAL.Core.DbSchema.FieldSchema)">
+            <summary>
+            Returns true if the indexes of the specified fields are equivalent for the SQLite engine,
+            otherwise - returns false.
+            </summary>
+            <param name="field1">the first field to compare</param>
+            <param name="field2">the second field to compare</param>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.Extensions.GetNativeDataType(A5Soft.DAL.Core.DbSchema.FieldSchema)">
+            <summary>
+            Gets the SQLite native name for the canonical data type for the field schema specified.
+            </summary>
+            <param name="schema">the field schema to return the native data type for</param>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.Extensions.GetBaseDataType(System.String)">
+            <summary>
+            Gets a base field data type by it's native definition.
+            </summary>
+            <param name="definition">native definition of the data type</param>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.Extensions.GetNativeActionType(A5Soft.DAL.Core.DbSchema.ForeignKeyActionType)">
+            <summary>
+            Gets the SQLite native foreign index change action type.
+            </summary>
+            <param name="actionType">the canonical foreign index change action type to translate</param>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.Extensions.GetFieldDefinition(A5Soft.DAL.Core.DbSchema.FieldSchema,System.Boolean,A5Soft.DAL.Core.SqlAgentBase)">
+            <summary>
+            Gets the SQLite native field schema definition.
+            </summary>
+            <param name="schema">the canonical field schema to translate</param>
+            <param name="addSafe">whether the definition should be safe for add field,
+            i.e. dto add default value for not null fields</param>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.Extensions.GetAddFieldStatements(A5Soft.DAL.Core.DbSchema.FieldSchema,System.String,A5Soft.DAL.Core.SqlAgentBase)">
+            <summary>
+            Gets a list of statements required to add a new database table field using the field schema specified.
+            (also fixes datetime defaults and adds index if required)
+            </summary>
+            <param name="schema">a canonical schema of the new database table field</param>
+            <param name="tblName">the database table to add the field for</param>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.Extensions.GetAddIndexStatements(A5Soft.DAL.Core.DbSchema.FieldSchema,System.String,A5Soft.DAL.Core.SqlAgentBase)">
+            <summary>
+            Gets a list of statements required to add a new index using the field schema specified.
+            (also adds a foreign key if required)
+            </summary>
+            <param name="schema">a canonical database table field schema to apply</param>
+            <param name="tblName">the database table to add the index for</param>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.Extensions.GetDropIndexStatements(A5Soft.DAL.Core.DbSchema.FieldSchema,A5Soft.DAL.Core.SqlAgentBase)">
+            <summary>
+            Gets a list of statements required to drop the index.(also drops a foreign key if required)
+            </summary>
+            <param name="schema">the field schema containing the index to drop</param>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.Extensions.GetCreateTableStatements(A5Soft.DAL.Core.DbSchema.TableSchema,A5Soft.DAL.Core.SqlAgentBase)">
+            <summary>
+            Gets a list of statements required to add a new database table using the schema specified.
+            </summary>
+            <param name="schema">a canonical schema of the new database table</param>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.Extensions.GetDropTableStatements(A5Soft.DAL.Core.DbSchema.TableSchema,A5Soft.DAL.Core.SqlAgentBase)">
+            <summary>
+            Gets a list of statements required to drop the database table.
+            </summary>
+            <param name="schema">the table schema to drop</param>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.Extensions.IsNullOrWhiteSpace(System.String)">
+            <summary>
+            Returns true if the string value is null or empty or consists from whitespaces only.
+            </summary>
+            <param name="value">a string value to evaluate</param>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.Extensions.IsNull``1(``0)">
+            <summary>
+            Returns a value indicating that the object (value) is null. Required due to potential operator overloads
+            that cause unpredictable behaviour of standard null == value test.
+            </summary>
+            <typeparam name="T">a type of the object to test</typeparam>
+            <param name="value">an object to test against null</param>
+        </member>
+        <member name="T:A5Soft.DAL.SQLite.Properties.Resources">
+            <summary>
+              A strongly-typed resource class, for looking up localized strings, etc.
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.ResourceManager">
+            <summary>
+              Returns the cached ResourceManager instance used by this class.
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.Culture">
+            <summary>
+              Overrides the current thread's CurrentUICulture property for all
+              resource lookups using this strongly typed resource class.
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.CannotAddNewNotNullFieldException">
+            <summary>
+              Looks up a localized string similar to Cannot add new NOT NULL column of type {0} because {0} type does not have default value..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.CannotOpenConnectionException">
+            <summary>
+              Looks up a localized string similar to Cannot open SQLite connection without a database specified..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.CannotStartTransactionException">
+            <summary>
+              Looks up a localized string similar to Cannot create a transaction while another transaction is in progress..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.CreateDatabaseExceptionTransactionInProgress">
+            <summary>
+              Looks up a localized string similar to Cannot create a database while there is a transaction in progress..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.DatabaseCreateExceptionNoTables">
+            <summary>
+              Looks up a localized string similar to Database schema should contain at least one table..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.DbSchemaErrorExceptionFieldMismatch">
+            <summary>
+              Looks up a localized string similar to Cannot compare fields with diferent names..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.DbSchemaErrorsExceptionCannotGetInTransaction">
+            <summary>
+              Looks up a localized string similar to Cannot get schema errors while a transaction is in progress..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.DbSchemaExceptionCannotGetInTransaction">
+            <summary>
+              Looks up a localized string similar to Cannot get schema while a transaction is in progress..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.DbSchemaExceptionDatabaseNull">
+            <summary>
+              Looks up a localized string similar to Database is not set, cannot get schema..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.DisableForeignKeysExceptionTransactionNull">
+            <summary>
+              Looks up a localized string similar to Command DisableForeignKeysForCurrentTransactionAsync can only be invoked within an active transaction..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.DropDatabaseExceptionTransactionInProgress">
+            <summary>
+              Looks up a localized string similar to Cannot drop database while transaction is in progress..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.EnumValueNotImplementedException">
+            <summary>
+              Looks up a localized string similar to Enum value {0} is not implemented..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.FieldMissingErrorDescription">
+            <summary>
+              Looks up a localized string similar to Field {0} in table {1} missing..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.FieldMissingUnreparableErrorDescription">
+            <summary>
+              Looks up a localized string similar to Field {0} in table {1} missing. Cannot add new NOT NULL column for BLOB type in SQLite..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.FieldObsoleteErrorDescription">
+            <summary>
+              Looks up a localized string similar to Table {0} field {1} schema definition is obsolete: current definition - {2}; gauge definition - {3}. SQLite does not support field schema changes..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.FieldRedundantUnreparableErrorDescription">
+            <summary>
+              Looks up a localized string similar to Field {0} in table {1} is redundant. Change is not supported by SQLite..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.FieldsEmptyException">
+            <summary>
+              Looks up a localized string similar to Fields cannot be empty..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.IndexMissingErrorDescription">
+            <summary>
+              Looks up a localized string similar to Index {0} missing on table {1} field {2}..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.IndexObsoleteErrorDescription">
+            <summary>
+              Looks up a localized string similar to Index {0} type is obsolete on table {1} field {2}..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.IndexObsoleteUnreparableErrorDescription">
+            <summary>
+              Looks up a localized string similar to Index {0} type is obsolete on table {1} field {2}. Change is not supported by SQLite..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.IndexRedundantErrorDescription">
+            <summary>
+              Looks up a localized string similar to Index {0} type is redundant on table {1} field {2}..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.InvalidInternalExecuteParamException">
+            <summary>
+              Looks up a localized string similar to Generic parameter type {0} is not supported by SQLiteAgent.ExecuteCommandInt..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.InvalidTransactionTypeException">
+            <summary>
+              Looks up a localized string similar to Type {0} is not a valid SQLite transaction..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.ManualRollbackException">
+            <summary>
+              Looks up a localized string similar to Manual rollback..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.NativeTypeNotImplementedException">
+            <summary>
+              Looks up a localized string similar to SQLite database data type {0} is unknown..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.NoBatchInTransactionException">
+            <summary>
+              Looks up a localized string similar to Cannot execute batch while a transaction is in progress..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.NoDefaultEnumValueException">
+            <summary>
+              Looks up a localized string similar to Failed to find the default enum value..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.NonSqlExceptionDescription">
+            <summary>
+              Looks up a localized string similar to Exception of type &apos;{0}&apos;, message: {1}.
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.NoTransactionToCommitException">
+            <summary>
+              Looks up a localized string similar to No transactiion to commit..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.QueryTokenEmptyException">
+            <summary>
+              Looks up a localized string similar to Query token cannot be empty..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.SqlExceptionDatabaseNotFound">
+            <summary>
+              Looks up a localized string similar to SQLite database file {0} not found: {1}.
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.SqlExceptionMessage">
+            <summary>
+              Looks up a localized string similar to SQLite returned an exception: ErrorCode={0}; HResult={1}; Message=&apos;{2}&apos;; Statement={3}.
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.SqlExceptionMessageRollbackFailed">
+            <summary>
+              Looks up a localized string similar to WARNING. Critical SQL transaction error, failed to rollback the transaction.{4}SQLite returned an exception: ErrorCode={0}; HResult={1}; Message=&apos;{2}&apos;{3}Initial exception that caused the rollback:{3}{4}{3}SQL statement/query that caused the exception:{3}{5}.
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.SqlExceptionMessageWithStatement">
+            <summary>
+              Looks up a localized string similar to SQLite returned an exception: ErrorCode={0}; HResult={1}; Message=&apos;{2}&apos;{3}SQL statement/query that caused the exception:{3}{4} .
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.SqlExceptionPasswordInvalid">
+            <summary>
+              Looks up a localized string similar to Password is invalid or SQLite file corrupted..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.SqlExceptionUnknownException">
+            <summary>
+              Looks up a localized string similar to Unknown exception occured while opening SQLite connection: {0}.
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.StatementsEmptyException">
+            <summary>
+              Looks up a localized string similar to At least one statement should be non empty..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.TableMissingErrorDescription">
+            <summary>
+              Looks up a localized string similar to Table {0} missing..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.Properties.Resources.TableObsoleteErrorDescription">
+            <summary>
+              Looks up a localized string similar to Table {0} is obsolete..
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.SqliteAgent.Name">
+            <summary>
+            Gets a name of the SQL implementation behind the SqlAgent, i. e. SQLite connector.
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.SqliteAgent.SqlImplementationId">
+            <summary>
+            Gets an id of the concrete SQL implementation, i.e. SQLite.
+            The id is used to select an appropriate SQL token dictionary.
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.SqliteAgent.IsFileBased">
+            <summary>
+            Gets a value indicationg whether the SQL engine is file based, i.e. true.
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.SqliteAgent.RootName">
+            <summary>
+            Gets a name of the root user as defined in the SQL implementation behind the SqlAgent, i.e. none.
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.SqliteAgent.Wildcart">
+            <summary>
+            Gets a simbol used as a wildcart for the SQL implementation behind the SqlAgent, i.e. %.
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.SqliteAgent.IsTransactionInProgress">
+            <summary>
+            Gets a value indicationg whether an SQL transation is in progress.
+            </summary>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.#ctor(System.String,System.String,A5Soft.DAL.Core.ISqlDictionary)">
+            <summary>
+            Initializes a new SqliteAgent instance.
+            </summary>
+            <param name="baseConnectionString">a connection string to use to connect to
+            a database (should not include database parameter that is added by the
+            SqlAgent implementation depending on the database chosen, should include password
+            (if any), password replacement (if needed) should be handled by the user class)</param>
+            <param name="databaseName">a name of the database to use (if any)</param>
+            <param name="sqlDictionary">an implementation of SQL dictionary to use (if any)</param>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.#ctor(A5Soft.DAL.SQLite.SqliteAgent)">
+            <summary>
+            Clones an SqliteAgent instance.
+            </summary>
+            <param name="agentToClone">an SqliteAgent instance to clone</param>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.TestConnectionAsync">
+            <inheritdoc cref="M:A5Soft.DAL.Core.ISqlAgent.TestConnectionAsync"/>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.DatabaseExistsAsync(System.Threading.CancellationToken)">
+            <inheritdoc cref="M:A5Soft.DAL.Core.ISqlAgent.DatabaseExistsAsync(System.Threading.CancellationToken)"/>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.DatabaseEmptyAsync(System.Threading.CancellationToken)">
+            <inheritdoc cref="M:A5Soft.DAL.Core.ISqlAgent.DatabaseEmptyAsync(System.Threading.CancellationToken)"/>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.FetchDatabasesAsync(System.String,System.Threading.CancellationToken)">
+            <inheritdoc cref="M:A5Soft.DAL.Core.ISqlAgent.FetchDatabasesAsync(System.String,System.Threading.CancellationToken)"/>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.GetDefaultSchemaManager">
+            <inheritdoc cref="M:A5Soft.DAL.Core.ISqlAgent.GetDefaultSchemaManager"/>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.GetDefaultOrmService(System.Collections.Generic.Dictionary{System.Type,System.Type},A5Soft.DAL.Core.MicroOrm.ILookupResolver)">
+            <inheritdoc cref="M:A5Soft.DAL.Core.ISqlAgent.GetDefaultOrmService(System.Collections.Generic.Dictionary{System.Type,System.Type},A5Soft.DAL.Core.MicroOrm.ILookupResolver)"/>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.GetCopy">
+            <inheritdoc cref="M:A5Soft.DAL.Core.ISqlAgent.GetCopy"/>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.GetServerHealthAsync">
+            <inheritdoc cref="M:A5Soft.DAL.Core.ISqlAgent.GetServerHealthAsync"/>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.TransactionBeginAsync(System.Threading.CancellationToken)">
+            <summary>
+            Starts a new transaction.
+            </summary>
+            <param name="cancellationToken">a cancelation token (if any); does nothing for SQLite implementation</param>
+            <exception cref="T:System.InvalidOperationException">if transaction is already in progress</exception>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.RegisterTransaction(System.Object)">
+            <summary>
+            As the TransactionBeginAsync method is Async, AsyncLocal value is lost outside of it's context
+            and needs to be set in the context of the invoking method.
+            </summary>
+            <param name="transaction">a transaction that has been initiated by the TransactionBeginAsync method</param>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.UnRegisterTransaction">
+            <summary>
+            As the TransactionCommitAsync and TransactionRollbackAsync methods are Async,
+            AsyncLocal value is lost outside of it's context and needs to be set (to null)
+            in the context of the invoking method.
+            </summary>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.TransactionCommitAsync">
+            <summary>
+            Commits the current transaction.
+            </summary>
+            <exception cref="T:System.InvalidOperationException">if no transaction in progress</exception>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.TransactionRollbackAsync(System.Exception)">
+            <summary>
+            Rollbacks the current transaction.
+            </summary>
+            <param name="ex">an exception that caused the rollback</param>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.FetchScalarAsync(System.String,A5Soft.DAL.Core.SqlParam[],System.Threading.CancellationToken)">
+            <inheritdoc cref="M:A5Soft.DAL.Core.ISqlAgent.FetchScalarAsync(System.String,A5Soft.DAL.Core.SqlParam[],System.Threading.CancellationToken)"/>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.FetchTableAsync(System.String,A5Soft.DAL.Core.SqlParam[],System.Threading.CancellationToken)">
+            <inheritdoc cref="M:A5Soft.DAL.Core.ISqlAgent.FetchTableAsync(System.String,A5Soft.DAL.Core.SqlParam[],System.Threading.CancellationToken)"/>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.GetReaderAsync(System.String,A5Soft.DAL.Core.SqlParam[],System.Threading.CancellationToken)">
+            <inheritdoc cref="M:A5Soft.DAL.Core.ISqlAgent.GetReaderAsync(System.String,A5Soft.DAL.Core.SqlParam[],System.Threading.CancellationToken)"/>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.FetchTablesAsync(System.ValueTuple{System.String,A5Soft.DAL.Core.SqlParam[]}[],System.Threading.CancellationToken)">
+            <inheritdoc cref="M:A5Soft.DAL.Core.ISqlAgent.FetchTablesAsync(System.ValueTuple{System.String,A5Soft.DAL.Core.SqlParam[]}[],System.Threading.CancellationToken)"/>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.FetchTableRawAsync(System.String,A5Soft.DAL.Core.SqlParam[],System.Threading.CancellationToken)">
+            <inheritdoc cref="M:A5Soft.DAL.Core.ISqlAgent.FetchTableRawAsync(System.String,A5Soft.DAL.Core.SqlParam[],System.Threading.CancellationToken)"/>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.GetReaderRawAsync(System.String,A5Soft.DAL.Core.SqlParam[],System.Threading.CancellationToken)">
+            <inheritdoc cref="M:A5Soft.DAL.Core.ISqlAgent.GetReaderRawAsync(System.String,A5Soft.DAL.Core.SqlParam[],System.Threading.CancellationToken)"/>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.FetchTableFieldsAsync(System.String,System.String[],System.Threading.CancellationToken)">
+            <inheritdoc cref="M:A5Soft.DAL.Core.ISqlAgent.FetchTableFieldsAsync(System.String,System.String[],System.Threading.CancellationToken)"/>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.ExecuteInsertAsync(System.String,A5Soft.DAL.Core.SqlParam[])">
+            <inheritdoc cref="M:A5Soft.DAL.Core.ISqlAgent.ExecuteInsertAsync(System.String,A5Soft.DAL.Core.SqlParam[])"/>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.ExecuteInsertRawAsync(System.String,A5Soft.DAL.Core.SqlParam[])">
+            <inheritdoc cref="M:A5Soft.DAL.Core.ISqlAgent.ExecuteInsertRawAsync(System.String,A5Soft.DAL.Core.SqlParam[])"/>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.ExecuteCommandAsync(System.String,A5Soft.DAL.Core.SqlParam[])">
+            <inheritdoc cref="M:A5Soft.DAL.Core.ISqlAgent.ExecuteCommandAsync(System.String,A5Soft.DAL.Core.SqlParam[])"/>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.ExecuteCommandRawAsync(System.String,A5Soft.DAL.Core.SqlParam[])">
+            <inheritdoc cref="M:A5Soft.DAL.Core.ISqlAgent.ExecuteCommandRawAsync(System.String,A5Soft.DAL.Core.SqlParam[])"/>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.ExecuteCommandBatchAsync(System.String[])">
+            <inheritdoc cref="M:A5Soft.DAL.Core.ISqlAgent.ExecuteCommandBatchAsync(System.String[])"/>
+        </member>
+        <member name="T:A5Soft.DAL.SQLite.SqliteOrmService">
+            <summary>
+            An SQLite implementation of micro ORM.
+            </summary>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteOrmService.#ctor(A5Soft.DAL.SQLite.SqliteAgent,System.Collections.Generic.Dictionary{System.Type,System.Type},A5Soft.DAL.Core.MicroOrm.ILookupResolver)">
+            <summary>
+            Creates a new instance of SQLite micro ORM service.
+            </summary>
+            <param name="agent">an SQLite agent to use for ORM services</param>
+        </member>
+        <member name="T:A5Soft.DAL.SQLite.SqliteSchemaManager">
+            <summary>
+            Manages SQLite database schema (creates, drops, extracts schema, checks for errors against gauge schema, clones database)
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.SqliteSchemaManager.SqlImplementationId">
+            <summary>
+            Gets an id of the concrete SQL implementation, i.e. sqlite.
+            The id is used to check for SqlAgent implementation mismatch.
+            </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.SqliteSchemaManager.MyAgent">
+            <summary>
+            Gets a typed (native) SQLiteAgent.
+            </summary>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteSchemaManager.#ctor(A5Soft.DAL.SQLite.SqliteAgent)">
+            <summary>
+            Creates a new SQLite database schema manager.
+            </summary>
+            <param name="agent">an SQLite agent to use for schema management</param>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteSchemaManager.GetDbSchemaAsync(System.Threading.CancellationToken)">
+            <summary>
+            Gets a <see cref="T:A5Soft.DAL.Core.DbSchema.Schema">DbSchema</see> instance (a canonical database description) 
+            for the current database.
+            </summary>
+            <exception cref="T:System.InvalidOperationException">Cannot get schema while a transaction is in progress.</exception>
+            <exception cref="T:System.InvalidOperationException">Database is not set, cannot get schema.</exception>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteSchemaManager.GetDbSchemaErrors(A5Soft.DAL.Core.DbSchema.Schema,A5Soft.DAL.Core.DbSchema.Schema)">
+            <summary>
+            Compares the actualSchema definition to the gaugeSchema definition and returns
+            a list of DbSchema errors, i.e. inconsistencies found and SQL statements to repair them.
+            </summary>
+            <param name="gaugeSchema">the gauge schema definition to compare the actualSchema against</param>
+            <param name="actualSchema">the schema to check for inconsistencies (and repair)</param>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteSchemaManager.GetCreateDatabaseSql(A5Soft.DAL.Core.DbSchema.Schema)">
+            <summary>
+            Gets an SQL script to create a database for the dbSchema specified.
+            </summary>
+            <param name="schema">the database schema to get the create database script for</param>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteSchemaManager.CreateDatabaseAsync(A5Soft.DAL.Core.DbSchema.Schema)">
+            <summary>
+            A method that should do the actual new database creation.
+            </summary>
+            <param name="schema">a DbSchema to use for the new database</param>
+            <remarks>After creating a new database the <see cref="P:A5Soft.DAL.Core.SqlAgentBase.CurrentDatabase">CurrentDatabase</see>
+            property should be set to the new database name.</remarks>
+            <exception cref="T:System.ArgumentException">Database schema should contain at least one table.</exception>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteSchemaManager.InitDatabaseAsync(A5Soft.DAL.Core.DbSchema.Schema)">
+            <inheritdoc />
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteSchemaManager.DropDatabaseAsync">
+            <summary>
+            Drops (deletes) the database specified.
+            </summary>
+            <exception cref="T:System.ArgumentNullException">Parameter databaseName is not specified.</exception>
+            <exception cref="T:System.InvalidOperationException">Cannot drop database while transaction is in progress.</exception>
+            <exception cref="T:System.ArgumentException">Path to the database contains one or more invalid characters 
+            as defined by InvalidPathChars.</exception>
+            <exception cref="T:System.IO.DirectoryNotFoundException">The specified path is invalid 
+            (for example, it is on an unmapped drive).</exception>
+            <exception cref="T:System.IO.IOException">The specified file is in use.</exception>
+            <exception cref="T:System.NotSupportedException">path is in an invalid format</exception>
+            <exception cref="T:System.IO.PathTooLongException">The specified path, file name, or both exceed 
+            the system-defined maximum length. For example, on Windows-based platforms, 
+            paths must be less than 248 characters, and file names must be less than 260 characters.</exception>
+            <exception cref="T:System.UnauthorizedAccessException">The caller does not have the required permission
+            or the path specified a read-only file.</exception>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteSchemaManager.CopyData(A5Soft.DAL.Core.DbSchema.Schema,A5Soft.DAL.Core.DbSchema.SchemaManagerBase,System.IProgress{A5Soft.DAL.Core.DbSchema.CloneProgressArgs},System.Threading.CancellationToken)">
+            <summary>
+            Copies table data from the current SqlAgent instance to the target SqlAgent instance.
+            </summary>
+            <param name="schema">a schema of the database to copy the data</param>
+            <param name="targetManager">the target schema manager to copy the data to</param>
+            <remarks>Required for <see cref="!:SqlAgentBase.CloneDatabase">CloneDatabase</see> infrastructure.
+            Basicaly iterates tables, selects data, creates an IDataReader for the table and passes it to the 
+            <see cref="!:InsertTableData">InsertTableData</see> method of the target SqlAgent.</remarks>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteSchemaManager.DisableForeignKeysForCurrentTransactionAsync">
+            <summary>
+            Disables foreign key checks for the current transaction.
+            </summary>
+            <remarks>Required for <see cref="!:SqlAgentBase.CloneDatabase">CloneDatabase</see> infrastructure.</remarks>
+        </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteSchemaManager.InsertTableDataAsync(A5Soft.DAL.Core.DbSchema.TableSchema,System.Data.IDataReader,System.Int64,System.Int64,System.Int32,System.IProgress{A5Soft.DAL.Core.DbSchema.CloneProgressArgs},System.Threading.CancellationToken)">
+            <summary>
+            Inserts table data from the reader to the current SqlAgent instance,
+            </summary>
+            <param name="table">a schema of the table to insert the data to</param>
+            <param name="reader">an IDataReader to read the table data from.</param>
+            <remarks>Required for <see cref="!:SqlAgentBase.CloneDatabase">CloneDatabase</see> infrastructure.
+            The insert is performed using a transaction that is already initiated by the 
+            <see cref="!:SqlAgentBase.CloneDatabase">CloneDatabase</see>.</remarks>
+        </member>
+    </members>
+</doc>

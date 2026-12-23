@@ -9,6 +9,11 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
     <Description>SQLite implementation of simple ORM for use in my apps in order to avoid external dependencies.</Description>
+    <PackageTags>orm, sqlite</PackageTags>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
+    <DocumentationFile>C:\D\My Documents\My Projects\A5Soft\DAL\src\A5Soft.DAL.SQLite\A5Soft.DAL.SQLite.xml</DocumentationFile>
   </PropertyGroup>
 
   <ItemGroup>

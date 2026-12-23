@@ -237,8 +237,10 @@ namespace A5Soft.DAL.SQLite
             if (!IsTransactionInProgress) throw new InvalidOperationException(
                 Properties.Resources.NoTransactionToCommitException);
 
+            // System.Data.SQLite clears SQLiteTransaction.Connection on commit and rollback
+            var connection = CurrentTransaction.Connection;
             CurrentTransaction.Commit();
-            CleanUpTransaction();
+            CleanUpTransaction(connection);
 
             return Task.CompletedTask;
         }
@@ -249,7 +251,8 @@ namespace A5Soft.DAL.SQLite
         /// <param name="ex">an exception that caused the rollback</param>
         protected override Task<Exception> TransactionRollbackAsync(Exception ex)
         {
-            if (!CurrentTransaction.Connection.IsNull() && CurrentTransaction.Connection.State == ConnectionState.Open)
+            var connection = CurrentTransaction.Connection;
+            if (!connection.IsNull() && connection.State == ConnectionState.Open)
             {
                 try
                 {
@@ -257,21 +260,21 @@ namespace A5Soft.DAL.SQLite
                 }
                 catch (Exception e)
                 {
-                    CleanUpTransaction();
+                    CleanUpTransaction(connection);
                     return Task.FromResult(ex.WrapSqlException(e));
                 }
             }
 
-            CleanUpTransaction();
+            CleanUpTransaction(connection);
 
             return Task.FromResult<Exception>(ex);
         }
 
-        private void CleanUpTransaction()
+        private void CleanUpTransaction(SQLiteConnection connection)
         {
             if (!IsTransactionInProgress) return;
 
-            CurrentTransaction.Connection.CloseAndDispose();
+            connection.CloseAndDispose();
 
             try { CurrentTransaction.Dispose(); }
             catch (Exception) { }
