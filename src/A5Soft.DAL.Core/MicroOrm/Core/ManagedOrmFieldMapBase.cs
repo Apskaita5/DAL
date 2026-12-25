@@ -15,10 +15,12 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             Func<T, C> valueGetter, int? updateScope)
             : base(dbFieldName, propName, persistenceType, updateScope)
         {
-            if (persistenceType.HasFlag(FieldPersistenceType.Insert | FieldPersistenceType.Update)
-                && null == valueGetter) throw new ArgumentNullException(nameof(valueGetter));
-            if (persistenceType.HasFlag(FieldPersistenceType.Read | FieldPersistenceType.Init)
-                && null == valueSetter) throw new ArgumentNullException(nameof(valueSetter));
+            if ((persistenceType & (FieldPersistenceType.Insert | FieldPersistenceType.Update)) != 0
+                && null == valueGetter) throw new ArgumentNullException(nameof(valueGetter),
+                $"{typeof(T).Name}.{propName} is mapped for saving, but has no getter.");
+            if ((persistenceType & (FieldPersistenceType.Read | FieldPersistenceType.Init)) != 0
+                && null == valueSetter) throw new ArgumentNullException(nameof(valueSetter),
+                $"{typeof(T).Name}.{propName} is mapped for loading, but has no setter.");
 
             ValueGetter = valueGetter;
             ValueSetter = valueSetter;
@@ -35,7 +37,9 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// </summary>
         protected Action<T, C> ValueSetter { get; }
 
-              
+
+        internal override Type ValueType => typeof(C);
+
         internal override SqlParam GetParam(T instance)
         {
             return SqlParam.Create(DbFieldName, ValueGetter(instance));

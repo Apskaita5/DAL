@@ -1,7 +1,6 @@
 ﻿using A5Soft.DAL.Core.MicroOrm.Core;
 using System;
 using System.Linq.Expressions;
-using System.Reflection;
 
 namespace A5Soft.DAL.Core.MicroOrm
 {
@@ -13,6 +12,11 @@ namespace A5Soft.DAL.Core.MicroOrm
     /// <typeparam name="TProperty">a type of the underlying field value</typeparam>
     public class FieldMap<TClass, TProperty> : OrmFieldMapBase<TClass> where TClass : class
     {
+        private Func<TClass, TProperty> _getter;
+        private Action<TClass, ILightDataReader, int> _readerLoader;
+        private Action<TClass, LightDataRow, int> _rowLoader;
+
+
         /// <summary>
         /// Creates a new DB Map for a property.
         /// </summary>
@@ -30,223 +34,36 @@ namespace A5Soft.DAL.Core.MicroOrm
 
             var propInfo = propertyExpression.GetPropInfo();
 
-            // Create getter expression
-            Getter = propertyExpression.Compile();
+            if (null == propInfo.GetSetMethod(true)) throw new ArgumentException(
+                $"Property {propInfo.Name} does not have a setter.", nameof(propertyExpression));
 
-            // Create setter expressions
-            var setMethod = propInfo.GetSetMethod(nonPublic: true);
-            if (null == setMethod) throw new ArgumentException(
-                $"Property {propInfo.Name} does not have a setter.",
-                nameof(propertyExpression));
+            // throws if the type is not supported
+            _ = ColumnGetter<ILightDataReader, TProperty>.Method;
 
-            DataReaderSetter = CreateDataReaderSetter(propInfo, setMethod);
-            DataRowSetter = CreateDataRowSetter(propInfo, setMethod);
+            // compiled on the first use, so that e.g. a read only entity doesn't pay for the getters
+            _getter = instance => (_getter = propertyExpression.Compile())(instance);
+            _readerLoader = (instance, reader, index) => (_readerLoader =
+                ColumnLoader.Compile<TClass, ILightDataReader, TProperty>(propInfo))(instance, reader, index);
+            _rowLoader = (instance, row, index) => (_rowLoader =
+                ColumnLoader.Compile<TClass, LightDataRow, TProperty>(propInfo))(instance, row, index);
         }
 
+
+        internal override Type ValueType => typeof(TProperty);
 
         internal override SqlParam GetParam(TClass instance)
         {
-            return SqlParam.Create(DbFieldName, Getter(instance));
+            return SqlParam.Create(DbFieldName, _getter(instance));
         }
 
-        internal override void SetValue(TClass instance, LightDataRow row)
+        internal override void SetValue(TClass instance, LightDataRow row, int index)
         {
-            DataRowSetter(instance, row);
+            _rowLoader(instance, row, index);
         }
 
-        internal override void SetValue(TClass instance, ILightDataReader reader)
+        internal override void SetValue(TClass instance, ILightDataReader reader, int index)
         {
-            DataReaderSetter(instance, reader);
-        }
-
-
-        private Func<TClass, TProperty> Getter { get; }
-
-        private Action<TClass, ILightDataReader> DataReaderSetter { get; }
-
-        private Action<TClass, LightDataRow> DataRowSetter { get; }
-
-
-        private static Action<TClass, ILightDataReader> CreateDataReaderSetter(
-            PropertyInfo propInfo, MethodInfo setMethod)
-        {
-            var converterMethod = FindReaderConverterMethod(typeof(TProperty));
-
-            if (converterMethod == null)
-            {
-                throw new InvalidOperationException(
-                    $"No DataReader converter method found for type {typeof(TProperty).Name}");
-            }
-
-            var instanceParam = Expression.Parameter(typeof(TClass), "instance");
-            var readerParam = Expression.Parameter(typeof(ILightDataReader), "reader");
-            var propertyNameConstant = Expression.Constant(propInfo.Name);
-
-            // Call instance method: reader.ConvertXXX(propertyName)
-            var converterCall = Expression.Call(
-                readerParam,
-                converterMethod,
-                propertyNameConstant
-            );
-
-            var setterCall = Expression.Call(
-                instanceParam,
-                setMethod,
-                converterCall
-            );
-
-            var lambda = Expression.Lambda<Action<TClass, ILightDataReader>>(
-                setterCall,
-                instanceParam,
-                readerParam
-            );
-
-            return lambda.Compile();
-        }
-
-        private static Action<TClass, LightDataRow> CreateDataRowSetter(
-            PropertyInfo propInfo, MethodInfo setMethod)
-        {
-            var converterMethod = FindDataRowConverterMethod(typeof(TProperty));
-
-            if (converterMethod == null)
-            {
-                throw new InvalidOperationException(
-                    $"No DataRow converter method found for type {typeof(TProperty).Name}");
-            }
-
-            var instanceParam = Expression.Parameter(typeof(TClass), "instance");
-            var rowParam = Expression.Parameter(typeof(LightDataRow), "row");
-            var propertyNameConstant = Expression.Constant(propInfo.Name);
-
-            // Call instance method: reader.ConvertXXX(propertyName)
-            var converterCall = Expression.Call(
-                rowParam,
-                converterMethod,
-                propertyNameConstant
-            );
-
-            var setterCall = Expression.Call(
-                instanceParam,
-                setMethod,
-                converterCall
-            );
-
-            var lambda = Expression.Lambda<Action<TClass, LightDataRow>>(
-                setterCall,
-                instanceParam,
-                rowParam
-            );
-
-            return lambda.Compile();
-        }
-
-        private static MethodInfo FindReaderConverterMethod(Type targetType)
-        {
-            var readerType = typeof(ILightDataReader);
-
-            // Check if it's an enum or nullable enum
-            var underlyingType = Nullable.GetUnderlyingType(targetType);
-            var isNullableEnum = underlyingType != null && underlyingType.IsEnum;
-            var isEnum = targetType.IsEnum;
-
-            if (isNullableEnum)
-            {
-                // Use GetEnumNullable<TEnum>(propertyName) where TEnum is the underlying enum type
-                var getEnumNullableMethod = readerType.GetMethod("GetEnumNullable");
-                if (getEnumNullableMethod == null)
-                {
-                    throw new InvalidOperationException(
-                        "ILightDataReader does not have a GetEnumNullable<TEnum> method");
-                }
-                return getEnumNullableMethod.MakeGenericMethod(underlyingType);
-            }
-            else if (isEnum)
-            {
-                // Use GetEnum<TEnum>(propertyName)
-                var getEnumMethod = readerType.GetMethod("GetEnum");
-                if (getEnumMethod == null)
-                {
-                    throw new InvalidOperationException(
-                        "ILightDataReader does not have a GetEnum<TEnum> method");
-                }
-                return getEnumMethod.MakeGenericMethod(targetType);
-            }
-            else
-            {
-                // Find regular converter method for non-enum types
-                var methods = readerType.GetMethods(BindingFlags.Public | BindingFlags.Instance);
-
-                foreach (var method in methods)
-                {
-                    var parameters = method.GetParameters();
-
-                    // Find instance method with signature: TProperty Method(string columnName)
-                    if (parameters.Length == 1 &&
-                        parameters[0].ParameterType == typeof(string) &&
-                        method.ReturnType == targetType &&
-                        !method.IsGenericMethod)  // Exclude generic methods like GetEnum<T>
-                    {
-                        return method;
-                    }
-                }
-
-                return null;
-            }
-        }
-
-        private static MethodInfo FindDataRowConverterMethod(Type targetType)
-        {
-            var readerType = typeof(LightDataRow);
-
-            // Check if it's an enum or nullable enum
-            var underlyingType = Nullable.GetUnderlyingType(targetType);
-            var isNullableEnum = underlyingType != null && underlyingType.IsEnum;
-            var isEnum = targetType.IsEnum;
-
-            if (isNullableEnum)
-            {
-                // Use GetEnumNullable<TEnum>(propertyName) where TEnum is the underlying enum type
-                var getEnumNullableMethod = readerType.GetMethod("GetEnumNullable");
-                if (getEnumNullableMethod == null)
-                {
-                    throw new InvalidOperationException(
-                        "LightDataRow does not have a GetEnumNullable<TEnum> method");
-                }
-                return getEnumNullableMethod.MakeGenericMethod(underlyingType);
-            }
-            else if (isEnum)
-            {
-                // Use GetEnum<TEnum>(propertyName)
-                var getEnumMethod = readerType.GetMethod("GetEnum");
-                if (getEnumMethod == null)
-                {
-                    throw new InvalidOperationException(
-                        "LightDataRow does not have a GetEnum<TEnum> method");
-                }
-                return getEnumMethod.MakeGenericMethod(targetType);
-            }
-            else
-            {
-                // Find regular converter method for non-enum types
-                var methods = readerType.GetMethods(BindingFlags.Public | BindingFlags.Instance);
-
-                foreach (var method in methods)
-                {
-                    var parameters = method.GetParameters();
-
-                    // Find instance method with signature: TProperty Method(string columnName)
-                    if (parameters.Length == 1 &&
-                        parameters[0].ParameterType == typeof(string) &&
-                        method.ReturnType == targetType &&
-                        !method.IsGenericMethod)  // Exclude generic methods like GetEnum<T>
-                    {
-                        return method;
-                    }
-                }
-
-                return null;
-            }
+            _readerLoader(instance, reader, index);
         }
     }
 }

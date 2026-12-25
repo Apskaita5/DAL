@@ -10,7 +10,6 @@ namespace A5Soft.DAL.Core.MicroOrm
     /// <typeparam name="T">a type of the business object that the field belongs to</typeparam>
     public sealed class FieldMapInsertedAt<T> : ManagedOrmFieldMapBase<T, DateTime> where T : class
     {
-
         /// <summary>
         /// create a new description how a business object audit property (field) for creation timestamp is persisted in a database;
         /// </summary>
@@ -26,20 +25,19 @@ namespace A5Soft.DAL.Core.MicroOrm
                 valueSetter, valueGetter, null) { }
 
 
-
         internal override SqlParam GetParam(T instance)
         {
             return SqlParam.Create(DbFieldName, ValueGetter(instance).ToUniversalTime());
         }
 
-        internal override void SetValue(T instance, LightDataRow row)
+        internal override void SetValue(T instance, LightDataRow row, int index)
         {
-            ValueSetter(instance, DateTime.SpecifyKind(row.GetDateTime(PropName), DateTimeKind.Utc));
+            ValueSetter(instance, DateTime.SpecifyKind(row.GetDateTime(index), DateTimeKind.Utc));
         }
 
-        internal override void SetValue(T instance, ILightDataReader reader)
+        internal override void SetValue(T instance, ILightDataReader reader, int index)
         {
-            ValueSetter(instance, DateTime.SpecifyKind(reader.GetDateTime(PropName), DateTimeKind.Utc));
+            ValueSetter(instance, DateTime.SpecifyKind(reader.GetDateTime(index), DateTimeKind.Utc));
         }
 
         internal void InitValue(T instance, FieldMapUpdatedAt<T> updatedAtFieldMap)
@@ -48,6 +46,5 @@ namespace A5Soft.DAL.Core.MicroOrm
             ValueSetter(instance, value);
             updatedAtFieldMap?.InitValue(instance, value);
         }
-
     }
 }

@@ -17,7 +17,7 @@ namespace A5Soft.DAL.Core.SqlDictionary
     public sealed class XmlFolderSqlDictionary : ISqlDictionary
     {
 
-        private Dictionary<string, Dictionary<string, string>> _tokenDictionary = null;
+        private volatile Dictionary<string, Dictionary<string, string>> _tokenDictionary = null;
         private readonly object _dictLock = new object();
 
 
@@ -61,25 +61,24 @@ namespace A5Soft.DAL.Core.SqlDictionary
         public string GetSqlQuery(string token, ISqlAgent sqlAgent)
         {
             if (token.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(token));
-            if (sqlAgent.IsNull()) throw new ArgumentNullException(nameof(sqlAgent));
+            if (null == sqlAgent) throw new ArgumentNullException(nameof(sqlAgent));
 
-            if (_tokenDictionary.IsNull())
+            if (null == _tokenDictionary)
             {
                 lock (_dictLock)
                 {
-                    if (_tokenDictionary.IsNull()) Initialize();
+                    if (null == _tokenDictionary) Initialize();
                 }
             }
 
-            if (!_tokenDictionary.ContainsKey(sqlAgent.SqlImplementationId)) throw new InvalidOperationException(
-                string.Format(Properties.Resources.SqlDictionaryNotAvailableException, sqlAgent.Name));
+            if (!_tokenDictionary.TryGetValue(sqlAgent.SqlImplementationId, out var dictionaryForSqlAgent))
+                throw new InvalidOperationException(string.Format(
+                    Properties.Resources.SqlDictionaryNotAvailableException, sqlAgent.Name));
 
-            var dictionaryForSqlAgent = _tokenDictionary[sqlAgent.SqlImplementationId];
-
-            if (!dictionaryForSqlAgent.ContainsKey(token.Trim())) throw new InvalidOperationException(
+            if (!dictionaryForSqlAgent.TryGetValue(token.Trim(), out var result)) throw new InvalidOperationException(
                 string.Format(Properties.Resources.SqlDictionary_UnknownSqlQueryToken, token));
 
-            return dictionaryForSqlAgent[token.Trim()];
+            return result;
         }
 
         /// <summary>
@@ -87,18 +86,18 @@ namespace A5Soft.DAL.Core.SqlDictionary
         /// </summary>
         public void Initialize()
         {
-            _tokenDictionary = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+            var result = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var filePath in GetSqlRepositoryFiles())
             {
                 var repository = Serialization.Extensions.ReadSqlRepositoryFromXmlFile(filePath);
                 try
                 {
-                    if (_tokenDictionary.ContainsKey(repository.SqlImplementation.Trim()))
+                    if (result.ContainsKey(repository.SqlImplementation.Trim()))
                     {
-                        repository.MergeIntoDictionary(_tokenDictionary[repository.SqlImplementation.Trim()]);
+                        repository.MergeIntoDictionary(result[repository.SqlImplementation.Trim()]);
                     }
-                    else _tokenDictionary.Add(repository.SqlImplementation.Trim(), repository.GetDictionary());
+                    else result.Add(repository.SqlImplementation.Trim(), repository.GetDictionary());
                 }
                 catch (InvalidDataException ex)
                 {
@@ -107,6 +106,8 @@ namespace A5Soft.DAL.Core.SqlDictionary
                 }
             }
 
+            // only when all the files are loaded, because the other threads do not wait for the lock
+            _tokenDictionary = result;
         }
 
 

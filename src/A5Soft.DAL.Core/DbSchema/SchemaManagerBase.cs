@@ -52,7 +52,7 @@ namespace A5Soft.DAL.Core.DbSchema
         public async Task<List<SchemaError>> GetDbSchemaErrorsAsync(Schema gaugeSchema, 
             CancellationToken cancellationToken = default)
         {
-            if (gaugeSchema.IsNull()) throw new ArgumentNullException(nameof(gaugeSchema));
+            if (null == gaugeSchema) throw new ArgumentNullException(nameof(gaugeSchema));
             if (gaugeSchema.Tables.Count < 1) throw new ArgumentException(
                 Properties.Resources.SqlAgentBase_GaugeSchemaEmpty);
 
@@ -152,12 +152,12 @@ namespace A5Soft.DAL.Core.DbSchema
         public async Task CloneDatabaseAsync(SchemaManagerBase cloneManager, Schema schemaToUse,
             IProgress<CloneProgressArgs> progress = null, CancellationToken ct = default)
         {
-            if (cloneManager.IsNull()) throw new ArgumentNullException(nameof(cloneManager));
+            if (null == cloneManager) throw new ArgumentNullException(nameof(cloneManager));
 
             progress?.Report(new CloneProgressArgs(CloneProgressArgs.Stage.FetchingSchema, 
                 string.Empty, 0));
 
-            if (schemaToUse.IsNull()) 
+            if (null == schemaToUse)
                 schemaToUse = await GetDbSchemaAsync(ct).ConfigureAwait(false);
 
             if (CloneCanceled(progress, ct)) return;
@@ -253,7 +253,7 @@ namespace A5Soft.DAL.Core.DbSchema
             if (index < 0 || index + 1 > 400)
                 throw new IndexOutOfRangeException();
 
-            if (_paramDictionary.IsNull())
+            if (null == _paramDictionary)
             {
                 _paramDictionary = new List<string>();
                 for (int i = 1; i <= 400; i++)

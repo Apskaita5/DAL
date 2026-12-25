@@ -10,7 +10,6 @@ namespace A5Soft.DAL.Core.MicroOrm
     /// <typeparam name="T">a type of the business object that the field belongs to</typeparam>
     public sealed class FieldMapNullableDate<T> : ManagedOrmFieldMapBase<T, DateTime?> where T : class
     {
-
         /// <summary>
         /// for editable field
         /// </summary>
@@ -64,19 +63,18 @@ namespace A5Soft.DAL.Core.MicroOrm
             return SqlParam.Create(DbFieldName, value);
         }
 
-        internal override void SetValue(T instance, LightDataRow row)
+        internal override void SetValue(T instance, LightDataRow row, int index)
         {
-            var value = row.GetDateTimeNullable(PropName);
+            var value = row.GetDateTimeNullable(index);
             if (value.HasValue) value = value.Value.Date;
             ValueSetter(instance, value);
         }
 
-        internal override void SetValue(T instance, ILightDataReader reader)
+        internal override void SetValue(T instance, ILightDataReader reader, int index)
         {
-            var value = reader.GetDateTimeNullable(PropName);
+            var value = reader.GetDateTimeNullable(index);
             if (value.HasValue) value = value.Value.Date;
             ValueSetter(instance, value);
         }
-
     }
 }

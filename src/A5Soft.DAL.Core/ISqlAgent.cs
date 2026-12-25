@@ -85,6 +85,14 @@ namespace A5Soft.DAL.Core
         bool GuidStoredAsBlob { get; set; }
 
         /// <summary>
+        /// Gets or sets whether the Guid primary keys that are created by the micro ORM increase in time.
+        /// Such keys are inserted into large tables faster, because they are added to the end of the index.
+        /// However, a key reveals the time when it was created. By default the keys are random.
+        /// </summary>
+        /// <exception cref="NotSupportedException">The agent does not support time ordered keys.</exception>
+        bool TimeOrderedGuidKeys { get; set; }
+
+        /// <summary>
         /// Gets or sets whether all schema names (tables, fields, indexes etc) are lower case only.
         /// </summary>
         bool AllSchemaNamesLowerCased { get; set; }

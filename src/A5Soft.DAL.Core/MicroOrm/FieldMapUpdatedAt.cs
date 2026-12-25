@@ -29,14 +29,14 @@ namespace A5Soft.DAL.Core.MicroOrm
             return SqlParam.Create(DbFieldName, ValueGetter(instance).ToUniversalTime());
         }
 
-        internal override void SetValue(T instance, LightDataRow row)
+        internal override void SetValue(T instance, LightDataRow row, int index)
         {
-            ValueSetter(instance, DateTime.SpecifyKind(row.GetDateTime(PropName), DateTimeKind.Utc));
+            ValueSetter(instance, DateTime.SpecifyKind(row.GetDateTime(index), DateTimeKind.Utc));
         }
 
-        internal override void SetValue(T instance, ILightDataReader reader)
+        internal override void SetValue(T instance, ILightDataReader reader, int index)
         {
-            ValueSetter(instance, DateTime.SpecifyKind(reader.GetDateTime(PropName), DateTimeKind.Utc));
+            ValueSetter(instance, DateTime.SpecifyKind(reader.GetDateTime(index), DateTimeKind.Utc));
         }
 
         internal void InitValue(T instance)

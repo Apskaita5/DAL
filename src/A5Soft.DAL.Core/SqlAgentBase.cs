@@ -63,6 +63,9 @@ namespace A5Soft.DAL.Core
         /// <inheritdoc cref="ISqlAgent.GuidStoredAsBlob"/>
         public bool GuidStoredAsBlob { get; set; } = false;
 
+        /// <inheritdoc cref="ISqlAgent.TimeOrderedGuidKeys"/>
+        public bool TimeOrderedGuidKeys { get; set; } = false;
+
         /// <inheritdoc cref="ISqlAgent.AllSchemaNamesLowerCased"/>
         public bool AllSchemaNamesLowerCased { get; set; } = true;
 
@@ -98,13 +101,14 @@ namespace A5Soft.DAL.Core
         /// <param name="agentToClone">an SqlAgent to clone</param>
         protected SqlAgentBase(SqlAgentBase agentToClone)
         {
-            if (agentToClone.IsNull()) throw new ArgumentNullException(nameof(agentToClone));
+            if (null == agentToClone) throw new ArgumentNullException(nameof(agentToClone));
 
             BaseConnectionString = agentToClone.BaseConnectionString;
             CurrentDatabase = agentToClone.CurrentDatabase;
             BooleanStoredAsTinyInt = agentToClone.BooleanStoredAsTinyInt;
             AllSchemaNamesLowerCased = agentToClone.AllSchemaNamesLowerCased;
             GuidStoredAsBlob = agentToClone.GuidStoredAsBlob;
+            TimeOrderedGuidKeys = agentToClone.TimeOrderedGuidKeys;
             QueryTimeOut = agentToClone.QueryTimeOut;
             UseTransactionPerInstance = agentToClone.UseTransactionPerInstance;
             _sqlDictionary = agentToClone._sqlDictionary;
@@ -158,32 +162,12 @@ namespace A5Soft.DAL.Core
         {
             if (null == method) throw new ArgumentNullException(nameof(method));
 
-            var transaction = await CaptureOrInitTransaction(cancellationToken);
-            // transaction shall be registered within async context of this method
-            if (null != transaction) RegisterTransaction(transaction);
-
-            bool isOwner = (null != transaction);
-
-            try
+            _ = await FetchInTransactionAsync(async () =>
             {
                 await method().ConfigureAwait(false);
-                if (isOwner)
-                {
-                    await TransactionCommitAsync().ConfigureAwait(false);
-                    UnRegisterTransaction();
-                }
-            }
-            catch (Exception ex)
-            {
-                if (isOwner && IsTransactionInProgress)
-                {
-                    var rollbackEx = await TransactionRollbackAsync(ex);
-                    UnRegisterTransaction();
-                    if (null != rollbackEx) throw rollbackEx;
-                }
-
-                throw;
-            }
+                return true;
+            }, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         /// <inheritdoc cref="ISqlAgent.FetchInTransactionAsync{TResult}"/>
@@ -192,34 +176,38 @@ namespace A5Soft.DAL.Core
         {
             if (null == method) throw new ArgumentNullException(nameof(method));
 
+            // no ConfigureAwait(false), because the method is invoked within the same context
             var transaction = await CaptureOrInitTransaction(cancellationToken);
-            // transaction shall be registered within async context of this method
-            if (null != transaction) RegisterTransaction(transaction);
 
-            bool isOwner = (null != transaction);
+            // joined a transaction in progress, it is committed by its owner
+            if (null == transaction) return await method()
+                    .ConfigureAwait(false);
+
+            // transaction shall be registered within async context of this method
+            RegisterTransaction(transaction);
 
             try
             {
-                var result = await method().ConfigureAwait(false);
-
-                if (isOwner)
-                {
-                    await TransactionCommitAsync().ConfigureAwait(false);
-                    UnRegisterTransaction();
-                }
-
+                var result = await method()
+                    .ConfigureAwait(false);
+                await TransactionCommitAsync()
+                    .ConfigureAwait(false);
                 return result;
             }
             catch (Exception ex)
             {
-                if (isOwner && IsTransactionInProgress)
-                {
-                    var rollbackEx = await TransactionRollbackAsync(ex);
-                    UnRegisterTransaction();
-                    if (null != rollbackEx) throw rollbackEx;
-                }
+                var rollbackEx = IsTransactionInProgress
+                    ? await TransactionRollbackAsync(ex).ConfigureAwait(false) : null;
+
+                // engines return the same exception if the rollback succeeds,
+                // throwing it as a variable would reset its stack trace
+                if (null != rollbackEx && !ReferenceEquals(rollbackEx, ex)) throw rollbackEx;
 
                 throw;
+            }
+            finally
+            {
+                UnRegisterTransaction();
             }
         }
 
@@ -328,7 +316,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="InvalidOperationException">SQL query token is unknown.</exception>
         protected string GetSqlQuery(string token)
         {
-            if (_sqlDictionary.IsNull())
+            if (null == _sqlDictionary)
                 throw new InvalidOperationException(Properties.Resources.SqlDictionaryNotConfiguredException);
             return _sqlDictionary.GetSqlQuery(token, this);
         }

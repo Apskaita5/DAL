@@ -94,9 +94,9 @@ namespace A5Soft.DAL.Core.MicroOrm
         /// <inheritdoc cref="IChildMap{TParent}.LoadChildAsync"/>
         public async Task LoadChildAsync(TParent instance, object parentId, IOrmService service, CancellationToken ct)
         {
-            if (service.IsNull()) throw new ArgumentNullException(nameof(service));
-            if (instance.IsNull()) throw new ArgumentNullException(nameof(instance));
-            if (parentId.IsNull()) throw new ArgumentNullException(nameof(parentId));
+            if (null == service) throw new ArgumentNullException(nameof(service));
+            if (null == instance) throw new ArgumentNullException(nameof(instance));
+            if (null == parentId) throw new ArgumentNullException(nameof(parentId));
 
             if (!PersistenceType.HasFlag(FieldPersistenceType.Read)) return;
 
@@ -122,17 +122,28 @@ namespace A5Soft.DAL.Core.MicroOrm
         public async Task SaveChildAsync(TParent instance, object parentId, string userId, int? scope,
             bool scopeIsFlag, IOrmService service)
         {
-            if (service.IsNull()) throw new ArgumentNullException(nameof(service));
-            if (instance.IsNull()) throw new ArgumentNullException(nameof(instance));
-            if (parentId.IsNull()) throw new ArgumentNullException(nameof(parentId));
+            if (null == service) throw new ArgumentNullException(nameof(service));
+            if (null == instance) throw new ArgumentNullException(nameof(instance));
+            if (null == parentId) throw new ArgumentNullException(nameof(parentId));
+
+            // neither a new nor a changed child is saved outside the scope;
+            // the scope is null (i.e. includes everything) when the parent is inserted
+            if (!UpdateScope.IsInUpdateScope(scope, scopeIsFlag)) return;
 
             var childInstance = ValueGetter(instance);
+
+            if (null == childInstance)
+            {
+                if (AllowNull) return;
+                throw new InvalidOperationException(
+                    $"Child {PropName} of {typeof(TParent).FullName} cannot be null.");
+            }
+
             var isNew = IsNewGetter(childInstance);
 
             if (isNew && PersistenceType.HasFlag(FieldPersistenceType.Insert))
                 await service.ExecuteInsertChildAsync(childInstance, parentId, userId);
-            else if (!isNew && PersistenceType.HasFlag(FieldPersistenceType.Update)
-                && UpdateScope.IsInUpdateScope(scope, scopeIsFlag))
+            else if (!isNew && PersistenceType.HasFlag(FieldPersistenceType.Update))
                 await service.ExecuteUpdateAsync(childInstance, userId, scope);
         }
     }

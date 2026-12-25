@@ -18,19 +18,6 @@ namespace A5Soft.DAL.Core
         }
 
         /// <summary>
-        /// Returns a value indicating that the object (value) is null. Required due to potential operator overloads
-        /// that cause unpredictable behaviour of standard null == value test.
-        /// </summary>
-        /// <typeparam name="T">a type of the object to test</typeparam>
-        /// <param name="value">an object to test against null</param>
-        [DebuggerHidden]
-        [DebuggerStepThrough]
-        internal static bool IsNull<T>(this T value) where T : class
-        {
-            return ReferenceEquals(value, null) || DBNull.Value == value;
-        }
-
-        /// <summary>
         /// Gets a description of SQL statement/query parameters.
         /// </summary>
         /// <param name="parameters">the SQL statement/query parameters to get a description for</param>

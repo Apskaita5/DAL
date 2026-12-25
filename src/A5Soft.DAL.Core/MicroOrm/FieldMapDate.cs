@@ -68,14 +68,14 @@ namespace A5Soft.DAL.Core.MicroOrm
             return SqlParam.Create(DbFieldName, ValueGetter(instance).Date);
         }
 
-        internal override void SetValue(T instance, LightDataRow row)
+        internal override void SetValue(T instance, LightDataRow row, int index)
         {
-            ValueSetter(instance, row.GetDateTime(PropName).Date);
+            ValueSetter(instance, row.GetDateTime(index).Date);
         }
 
-        internal override void SetValue(T instance, ILightDataReader reader)
+        internal override void SetValue(T instance, ILightDataReader reader, int index)
         {
-            ValueSetter(instance, reader.GetDateTime(PropName).Date);
+            ValueSetter(instance, reader.GetDateTime(index).Date);
         }
 
     }

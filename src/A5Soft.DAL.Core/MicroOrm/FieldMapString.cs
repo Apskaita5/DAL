@@ -86,17 +86,16 @@ namespace A5Soft.DAL.Core.MicroOrm
                 : (ValueGetter(instance) ?? _defaultValue));
         }
 
-        internal override void SetValue(T instance, LightDataRow row)
+        internal override void SetValue(T instance, LightDataRow row, int index)
         {
-            ValueSetter(instance, _trimValue ? (row.GetString(PropName)?.Trim() ?? _defaultValue)
-                : (row.GetString(PropName) ?? _defaultValue));
+            ValueSetter(instance, _trimValue ? (row.GetString(index)?.Trim() ?? _defaultValue)
+                : (row.GetString(index) ?? _defaultValue));
         }
 
-        internal override void SetValue(T instance, ILightDataReader reader)
+        internal override void SetValue(T instance, ILightDataReader reader, int index)
         {
-            ValueSetter(instance, _trimValue ? (reader.GetString(PropName)?.Trim() ?? _defaultValue)
-                : (reader.GetString(PropName) ?? _defaultValue));
+            ValueSetter(instance, _trimValue ? (reader.GetString(index)?.Trim() ?? _defaultValue)
+                : (reader.GetString(index) ?? _defaultValue));
         }
-
     }
 }

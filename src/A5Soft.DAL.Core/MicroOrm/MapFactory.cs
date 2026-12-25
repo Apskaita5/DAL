@@ -95,7 +95,9 @@ namespace A5Soft.DAL.Core.MicroOrm
         {
             if (null == propertyExpression) throw new ArgumentNullException(nameof(propertyExpression));
 
+            // a property of the object itself, i.e. not x => x.Child.Name
             if (propertyExpression.Body is MemberExpression memberExpression &&
+                memberExpression.Expression is ParameterExpression &&
                 memberExpression.Member is PropertyInfo propInfo) return propInfo;
 
             throw new ArgumentException("Expression must be a property access expression",

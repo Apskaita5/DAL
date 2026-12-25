@@ -87,6 +87,11 @@ namespace A5Soft.DAL.Core.DbSchema
 
             foreach (var schema in schemas.Where(s => !s.ExtensionGuid.IsNullOrWhiteSpace()))
             {
+                if (!Guid.TryParse(schema._extensionGuid, out var currentGuid))
+                    throw new Exception(string.Format(Properties.Resources.DbSchema_InvalidGuidForSchema, schema._description));
+
+                // tables of the extensions that are not enabled could clash with the others
+                if (null != forExtensions && !forExtensions.Contains(currentGuid)) continue;
 
                 var clashingTables = _tables.Where(o => schema._tables.Any(
                     n => n.Name.Trim().Equals(o.Name.Trim(), StringComparison.OrdinalIgnoreCase)));
@@ -99,15 +104,10 @@ namespace A5Soft.DAL.Core.DbSchema
                     throw new Exception(string.Join(Environment.NewLine, clashingNames.ToArray()));
                 }
 
-                if (!Guid.TryParse(schema._extensionGuid, out var currentGuid))
-                    throw new Exception(string.Format(Properties.Resources.DbSchema_InvalidGuidForSchema, schema._description));
-
                 // just in case
                 foreach (var table in schema._tables) table.ExtensionGuid = currentGuid;
 
-                if (null == forExtensions || forExtensions.Length < 1 ||
-                    forExtensions.Any(g => g == currentGuid))
-                    _tables.AddRange(schema._tables);
+                _tables.AddRange(schema._tables);
             }
         }
 
@@ -124,7 +124,7 @@ namespace A5Soft.DAL.Core.DbSchema
         {
             var result = new Dictionary<string, List<string>>();
 
-            if (_tables.IsNull() || _tables.Count < 1)
+            if (null == _tables || _tables.Count < 1)
                 AddError(result, nameof(Tables), Properties.Resources.DbSchema_TableListEmpty);
             if (!_extensionGuid.IsNullOrWhiteSpace() && !Guid.TryParse(_extensionGuid, out _))
                 AddError(result, nameof(ExtensionGuid), Properties.Resources.DbSchema_GuidInvalid);

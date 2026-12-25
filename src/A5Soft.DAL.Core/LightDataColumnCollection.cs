@@ -13,12 +13,12 @@ namespace A5Soft.DAL.Core
     /// </summary>
     public sealed class LightDataColumnCollection : ICollection<LightDataColumn>, IEnumerable<LightDataColumn>
     {
-
         private const string DefaultColumnName = "Column({0})";
 
         private readonly List<LightDataColumn> _list;
         private readonly LightDataTable _dataTable;
-
+        // column indexes by name, null if the columns or their names have changed
+        private Dictionary<string, int> _indexes;
 
         #region Properties
 
@@ -82,7 +82,6 @@ namespace A5Soft.DAL.Core
         } 
         
         #endregion
-
 
         /// <summary>
         /// Initializes a new instance of LightDataColumnCollection.
@@ -160,10 +159,10 @@ namespace A5Soft.DAL.Core
         /// (The comparison is not case-sensitive.)</exception>
         public void Add(LightDataColumn column)
         {
-            if (column.IsNull()) throw new ArgumentNullException(nameof(column));
+            if (null == column) throw new ArgumentNullException(nameof(column));
             if (this.IsReadOnly)
                 throw new InvalidOperationException(Properties.Resources.LightDataColumnCollection_CannotAddColumnToReadOnlyCollection);
-            if (!column.Table.IsNull())
+            if (null != column.Table)
                 throw new ArgumentException(Properties.Resources.LightDataColumnCollection_ColumnAlreadyAdded);
             if (this.Contains(column.ColumnName))
                 throw new ArgumentException(Properties.Resources.LightDataColumnCollection_ColumnNameAlreadyExists);
@@ -171,6 +170,7 @@ namespace A5Soft.DAL.Core
             column.Table = _dataTable;
 
             _list.Add(column);
+            ResetIndexes();
         }
 
         /// <summary>
@@ -277,13 +277,14 @@ namespace A5Soft.DAL.Core
             if (null == columns) throw new ArgumentNullException(nameof(columns));
             if (this.IsReadOnly)
                 throw new InvalidOperationException(Properties.Resources.LightDataColumnCollection_CannotAddColumnToReadOnlyCollection);
-                                
+
             // because all or no columns should be added
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var column in columns)
             {
                 if (null != column.Table)
                     throw new ArgumentException(Properties.Resources.LightDataColumnCollection_ColumnAlreadyAdded);
-                if (this.Contains(column.ColumnName))
+                if (this.Contains(column.ColumnName) || !names.Add(column.ColumnName))
                     throw new ArgumentException(Properties.Resources.LightDataColumnCollection_ColumnNameAlreadyExists);
             }
 
@@ -292,6 +293,20 @@ namespace A5Soft.DAL.Core
                 column.Table = _dataTable;
                 _list.Add(column);
             }
+
+            ResetIndexes();
+        }
+
+        /// <summary>
+        /// Adds a column of a copied or deserialized table. Does not check whether the name is unique,
+        /// because it might not be if the table contains a query result.
+        /// </summary>
+        /// <param name="column">a new column to add</param>
+        internal void AddCopy(LightDataColumn column)
+        {
+            column.Table = _dataTable;
+            _list.Add(column);
+            ResetIndexes();
         }
 
         /// <summary>
@@ -307,6 +322,7 @@ namespace A5Soft.DAL.Core
                     { Table = _dataTable, NativeDataType = reader.GetDataTypeName(i) };
                 _list.Add(column);
             }
+            ResetIndexes();
         }
 
         /// <summary>
@@ -318,7 +334,9 @@ namespace A5Soft.DAL.Core
         {
             if (this.IsReadOnly)
                 throw new InvalidOperationException(Properties.Resources.LightDataColumnCollection_CannotRemoveColumnFromReadOnlyCollection);
+            foreach (var column in _list) column.Table = null;
             _list.Clear();
+            ResetIndexes();
         }
 
         /// <summary>
@@ -328,7 +346,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="ArgumentNullException">A parameter column is null.</exception>
         public bool Contains(LightDataColumn column)
         {
-            if (column.IsNull()) throw new ArgumentNullException(nameof(column));
+            if (null == column) throw new ArgumentNullException(nameof(column));
             return _list.Any(col => Object.ReferenceEquals(column, col));
         }
 
@@ -340,8 +358,7 @@ namespace A5Soft.DAL.Core
         public bool Contains(string name)
         {
             if (name.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(name));
-            return _list.Any(col => 
-                col.ColumnName.Trim().Equals(name.Trim(), StringComparison.OrdinalIgnoreCase));
+            return IndexOf(name) >= 0;
         }
 
         /// <summary>
@@ -356,11 +373,16 @@ namespace A5Soft.DAL.Core
         public bool Remove(LightDataColumn column)
         {
 
-            if (column.IsNull()) throw new ArgumentNullException(nameof(column));
+            if (null == column) throw new ArgumentNullException(nameof(column));
             if (this.IsReadOnly)
                 throw new InvalidOperationException(Properties.Resources.LightDataColumnCollection_CannotRemoveColumnFromReadOnlyCollection);
 
-            return _list.Remove(column);
+            if (!_list.Remove(column)) return false;
+
+            column.Table = null;
+            ResetIndexes();
+
+            return true;
         }
 
         /// <summary>
@@ -408,7 +430,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="ArgumentNullException">A parameter column is not specified.</exception>
         public int IndexOf(LightDataColumn column)
         {
-            if (column.IsNull()) throw new ArgumentNullException(nameof(column));
+            if (null == column) throw new ArgumentNullException(nameof(column));
             return _list.IndexOf(column);
         }
 
@@ -423,15 +445,27 @@ namespace A5Soft.DAL.Core
         {
             if (name.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(name));
 
-            name = name.Trim();
+            // a local variable, because the rows could be read by several threads
+            var indexes = _indexes;
 
-            var col = _list.FirstOrDefault(c => 
-                c.ColumnName.Trim().Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (null == indexes)
+            {
+                indexes = new Dictionary<string, int>(_list.Count, StringComparer.OrdinalIgnoreCase);
+                // the first column wins if the names are not unique (possible for a query result)
+                for (int i = 0; i < _list.Count; i++) indexes.TryAdd(_list[i].ColumnName, i);
+                _indexes = indexes;
+            }
 
-            if (col.IsNull()) return -1;
-            return _list.IndexOf(col);
+            return indexes.TryGetValue(name.Trim(), out int result) ? result : -1;
         }
 
+        /// <summary>
+        /// Shall be invoked when the columns or their names change.
+        /// </summary>
+        internal void ResetIndexes()
+        {
+            _indexes = null;
+        }
 
 
         private string GetDefaultColumnName()
@@ -449,6 +483,5 @@ namespace A5Soft.DAL.Core
         {
             return _list.Select(c => c.GetLightDataColumnProxy()).ToList();
         }
-
     }
 }

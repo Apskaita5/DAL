@@ -71,6 +71,7 @@ namespace A5Soft.DAL.Core
                 }
 
                 _columnName = value.Trim();
+                _table?.Columns.ResetIndexes();
             }
         }
 
@@ -104,7 +105,7 @@ namespace A5Soft.DAL.Core
         {
             get
             {
-                if (_table.IsNull()) return -1;
+                if (null == _table) return -1;
                 return _table.Columns.IndexOf(this);
             }
         }
@@ -141,7 +142,7 @@ namespace A5Soft.DAL.Core
         }
 
         #endregion
-         
+
         #region Constructors
 
         /// <summary>
@@ -170,27 +171,38 @@ namespace A5Soft.DAL.Core
 
         internal LightDataColumn(LightDataColumnProxy proxy)
         {
-            _caption = proxy.Caption;
+            _caption = proxy.Caption ?? proxy.ColumnName;
             _columnName = proxy.ColumnName;
-            _dataType = Type.GetType(proxy.DataType);
+            _dataType = SerializedValue.GetType(proxy.DataType);
             _nativeDataType = proxy.NativeDataType;
             _readOnly = proxy.ReadOnly;
-        } 
-        
+        }
+
         #endregion
 
+        /// <summary>
+        /// Gets a copy of the column that doesn't belong to any table.
+        /// </summary>
+        internal LightDataColumn Clone()
+        {
+            return new LightDataColumn(_columnName, _dataType)
+            {
+                _caption = _caption,
+                _nativeDataType = _nativeDataType,
+                _readOnly = _readOnly
+            };
+        }
 
         internal LightDataColumnProxy GetLightDataColumnProxy()
         {
             return new LightDataColumnProxy
             {
-                Caption = _caption,
+                Caption = _caption == _columnName ? null : _caption,
                 ColumnName = _columnName,
-                DataType = _dataType.AssemblyQualifiedName,
-                NativeDataType = _nativeDataType,
+                DataType = SerializedValue.GetTypeName(_dataType),
+                NativeDataType = _nativeDataType.IsNullOrWhiteSpace() ? null : _nativeDataType,
                 ReadOnly = _readOnly
             };
         }
-
     }
 }

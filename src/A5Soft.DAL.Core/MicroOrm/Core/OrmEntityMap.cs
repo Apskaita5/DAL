@@ -23,6 +23,10 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         private readonly List<OrmFieldMapBase<T>> _fields;
         private readonly List<OrmLookupFieldMapBase<T>> _lookupFields;
         private readonly List<IChildMap<T>> _children;
+        private readonly OrmFieldMapBase<T>[] _readFields;
+        private readonly OrmFieldMapBase<T>[] _initFields;
+        private readonly OrmLookupFieldMapBase<T>[] _readLookupFields;
+        private readonly OrmLookupFieldMapBase<T>[] _initLookupFields;
         private readonly FieldMapInsertedAt<T> _insertedAt;
         private readonly FieldMapInsertedBy<T> _insertedBy;
         private readonly FieldMapUpdatedAt<T> _updatedAt;
@@ -39,7 +43,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             var identityFieldInfo = staticFieldsInfo.FirstOrDefault(f =>
                 typeof(OrmIdentityMapBase<T>).IsAssignableFrom(f.FieldType));
-            if (identityFieldInfo.IsNull()) throw new NotSupportedException(string.Format(
+            if (null == identityFieldInfo) throw new NotSupportedException(string.Format(
                 Properties.Resources.MicroOrmIsNotSupportedByTypeException, typeof(T).FullName));
 
             _identity = (OrmIdentityMapBase<T>)identityFieldInfo.GetValue(null);
@@ -51,8 +55,13 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             _children = staticFieldsInfo.Where(f => typeof(IChildMap<T>).IsAssignableFrom(f.FieldType))
                 .Select(f => (IChildMap<T>)f.GetValue(null)).ToList();
 
-            if (null == _fields || _fields.Count < 1) throw new NotSupportedException(
+            if (_fields.Count < 1 && _lookupFields.Count < 1) throw new NotSupportedException(
                 string.Format(Properties.Resources.NoFieldMapsForMicroOrmException, typeof(T).FullName));
+
+            _readFields = _fields.Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Read)).ToArray();
+            _initFields = _fields.Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Init)).ToArray();
+            _readLookupFields = _lookupFields.Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Read)).ToArray();
+            _initLookupFields = _lookupFields.Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Init)).ToArray();
 
             _insertedAt = _fields.FirstOrDefault(f => f.GetType() == typeof(FieldMapInsertedAt<T>)) as FieldMapInsertedAt<T>;
             _insertedBy = _fields.FirstOrDefault(f => f.GetType() == typeof(FieldMapInsertedBy<T>)) as FieldMapInsertedBy<T>;
@@ -149,7 +158,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         private string _selectByParentIdQuery;
         private string _selectByNullParentIdQuery;
         private string _selectAllQuery;
-        private string _insertStatement;
+        private readonly ConcurrentDictionary<string, string> _insertStatements =
+            new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private string _deleteStatement;
         private readonly ConcurrentDictionary<int, string> _updateStatements;
         private string _defaultUpdateStatement;
@@ -215,9 +225,11 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         {
             if (null == insertStatementFactory) throw new ArgumentNullException(nameof(insertStatementFactory));
 
-            if (_insertStatement.IsNullOrWhiteSpace()) _insertStatement = insertStatementFactory(this, extraParameters);
+            // names of the extra parameters are a part of the statement
+            var key = null == extraParameters ? string.Empty
+                : string.Join(",", extraParameters.Select(p => p.Name.Trim()));
 
-            return _insertStatement;
+            return _insertStatements.GetOrAdd(key, _ => insertStatementFactory(this, extraParameters));
         }
 
         /// <summary>
@@ -241,7 +253,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <param name="updateStatementFactory">a method to create a new update statement</param>
         public string GetOrAddUpdateStatement(int? scope, Func<OrmEntityMap<T>, int?, string> updateStatementFactory)
         {
-            if (updateStatementFactory.IsNull()) throw new ArgumentNullException(nameof(updateStatementFactory));
+            if (null == updateStatementFactory) throw new ArgumentNullException(nameof(updateStatementFactory));
             if (!scope.HasValue)
             {
                 if (_defaultUpdateStatement.IsNullOrWhiteSpace())
@@ -292,7 +304,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <param name="instance">an instance of the business object to get the param values for</param>
         public SqlParam[] GetParamsForInsert(T instance, SqlParam[] extraParameters = null)
         {
-            if (instance.IsNull()) throw new ArgumentNullException(nameof(instance));
+            if (null == instance) throw new ArgumentNullException(nameof(instance));
 
             var result = _fields.Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Insert)).
                 Select(f => f.GetParam(instance)).ToList();
@@ -311,11 +323,26 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <param name="userId">a user description to set in the InsertedBy field</param>
         public void SetAuditFieldsForInsert(T instance, string userId)
         {
-            if (!_insertedBy.IsNull() && userId.IsNullOrWhiteSpace())
+            if (null !=_insertedBy && userId.IsNullOrWhiteSpace())
                 throw new ArgumentNullException(nameof(userId));
 
-            _insertedAt?.InitValue(instance, _updatedAt);
-            _insertedBy?.InitValue(instance, userId, _updatedBy);
+            // the fields of the last update are set even if the entity only has these
+            if (null != _insertedAt) _insertedAt.InitValue(instance, _updatedAt);
+            else _updatedAt?.InitValue(instance);
+
+            if (null != _insertedBy) _insertedBy.InitValue(instance, userId, _updatedBy);
+            else if (!userId.IsNullOrWhiteSpace()) _updatedBy?.InitValue(instance, userId);
+        }
+
+        /// <summary>
+        /// Lets the identity map create a primary key before the insert, see
+        /// <see cref="OrmIdentityMapBase{T}.InitPrimaryKey"/>.
+        /// </summary>
+        /// <param name="instance">an instance of the business object that will be inserted</param>
+        /// <param name="agent">an agent that will insert the instance</param>
+        internal void InitPrimaryKey(T instance, ISqlAgent agent)
+        {
+            _identity.InitPrimaryKey(instance, agent);
         }
 
         /// <summary>
@@ -358,6 +385,16 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         }
 
         /// <summary>
+        /// Gets a value indicating whether there is anything to update within the scope.
+        /// </summary>
+        /// <param name="scope">a <see cref="OrmFieldMapBase{T}.UpdateScope">scope</see> of the update operation;
+        /// use null for full update</param>
+        internal bool HasFieldsForUpdate(int? scope)
+        {
+            return GetFieldsForUpdate(scope).Length > 0;
+        }
+
+        /// <summary>
         /// Gets a collection of <see cref="SqlParam">SqlParams</see> for update statement.
         /// </summary>
         /// <param name="instance">an instance of the business object to get the params for</param>
@@ -365,7 +402,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// use null for full update</param>
         public SqlParam[] GetParamsForUpdate(T instance, int? scope)
         {
-            if (instance.IsNull()) throw new ArgumentNullException(nameof(instance));
+            if (null == instance) throw new ArgumentNullException(nameof(instance));
 
             var result = new List<SqlParam>();
 
@@ -391,7 +428,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <param name="userId">a user description to set in the UpdatedBy field</param>
         public void SetAuditFieldsForUpdate(T instance, string userId)
         {
-            if (!_updatedBy.IsNull() && userId.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(userId));
+            if (null != _updatedBy && userId.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(userId));
 
             _updatedAt?.InitValue(instance);
             _updatedBy?.InitValue(instance, userId);
@@ -457,16 +494,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         {
             if (!_identity.PrimaryKeyPropName.IsNullOrWhiteSpace())
                 _identity.LoadPrimaryKeyValue(instance, row);
-            foreach (var f in _fields
-                .Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Read)))
-            {
-                f.SetValue(instance, row);
-            }
-            foreach (var f in _lookupFields
-                .Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Read)))
-            {
-                await f.SetValueAsync(instance, row, lookupResolver);
-            }
+            foreach (var f in _readFields) f.LoadValue(instance, row);
+            foreach (var f in _readLookupFields) await f.SetValueAsync(instance, row, lookupResolver);
         }
 
         /// <summary>
@@ -485,20 +514,35 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <param name="instance">an instance of business object to load the values for</param>
         /// <param name="reader">reader for data fetched from the database by an autogenerated fetch query or
         /// a query defined by <see cref="FetchQueryToken"/></param>
-        public async Task LoadValuesAsync(T instance, ILightDataReader reader, OrmServiceLookupResolver lookupResolver)
+        public Task LoadValuesAsync(T instance, ILightDataReader reader, OrmServiceLookupResolver lookupResolver)
+        {
+            return LoadValuesAsync(instance, reader, GetReadColumns(reader), lookupResolver);
+        }
+
+        /// <summary>
+        /// Loads a business object field values using data fetched from the database.
+        /// </summary>
+        /// <param name="instance">an instance of business object to load the values for</param>
+        /// <param name="reader">data fetched from the database</param>
+        /// <param name="columns">columns of the fields, see <see cref="GetReadColumns"/></param>
+        /// <param name="lookupResolver">a resolver for lookup values</param>
+        internal async Task LoadValuesAsync(T instance, ILightDataReader reader, int[] columns,
+            OrmServiceLookupResolver lookupResolver)
         {
             if (!_identity.PrimaryKeyPropName.IsNullOrWhiteSpace())
                 _identity.LoadPrimaryKeyValue(instance, reader);
-            foreach (var f in _fields
-                .Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Read)))
-            {
-                f.SetValue(instance, reader);
-            }
-            foreach (var f in _lookupFields
-                .Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Read)))
-            {
-                await f.SetValueAsync(instance, reader, lookupResolver);
-            }
+            for (int i = 0; i < _readFields.Length; i++) _readFields[i].LoadValue(instance, reader, columns[i]);
+            foreach (var f in _readLookupFields) await f.SetValueAsync(instance, reader, lookupResolver);
+        }
+
+        /// <summary>
+        /// Finds the columns of the readable fields in the query result.
+        /// </summary>
+        /// <param name="reader">data fetched from the database</param>
+        /// <remarks>The columns are the same for all the rows, therefore it is enough to find them once.</remarks>
+        internal int[] GetReadColumns(ILightDataReader reader)
+        {
+            return Array.ConvertAll(_readFields, f => f.GetColumn(reader));
         }
 
         /// <summary>
@@ -518,16 +562,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <param name="row">data fetched from the database by a query defined by <see cref="InitQueryToken"/></param>
         public async Task InitValuesAsync(T instance, LightDataRow row, OrmServiceLookupResolver lookupResolver)
         {
-            foreach (var f in _fields
-                .Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Init)))
-            {
-                f.SetValue(instance, row);
-            }
-            foreach (var f in _lookupFields
-                .Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Init)))
-            {
-                await f.SetValueAsync(instance, row, lookupResolver);
-            }
+            foreach (var f in _initFields) f.LoadValue(instance, row);
+            foreach (var f in _initLookupFields) await f.SetValueAsync(instance, row, lookupResolver);
         }
 
         /// <summary>
@@ -548,16 +584,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// by a query defined by <see cref="InitQueryToken"/></param>
         public async Task InitValuesAsync(T instance, ILightDataReader reader, OrmServiceLookupResolver lookupResolver)
         {
-            foreach (var f in _fields
-                .Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Init)))
-            {
-                f.SetValue(instance, reader);
-            }
-            foreach (var f in _lookupFields
-                .Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Init)))
-            {
-                await f.SetValueAsync(instance, reader, lookupResolver);
-            }
+            foreach (var f in _initFields) f.LoadValue(instance, reader);
+            foreach (var f in _initLookupFields) await f.SetValueAsync(instance, reader, lookupResolver);
         }
 
         // CHILD FIELDS
@@ -626,8 +654,11 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             while (currentType != null)
             {
+                // child maps are executed in the order of declaration,
+                // which is not guaranteed by the GetFields method before .NET 7
                 fields.AddRange(currentType.GetFields(BindingFlags.NonPublic
-                    | BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly));
+                    | BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
+                    .OrderBy(f => f.MetadataToken));
                 currentType = currentType.GetTypeInfo().BaseType;
             }
 

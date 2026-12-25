@@ -61,7 +61,8 @@ namespace A5Soft.DAL.Core.MicroOrm
 
         internal override SqlParam GetPrimaryKeyParamForInsert(T instance)
         {
-            var value = UpdatedPrimaryKeyGetter(instance);
+            // the getter for an updated value is not set if the primary key cannot be updated
+            var value = PrimaryKeyUpdatable ? UpdatedPrimaryKeyGetter(instance) : PrimaryKeyGetter(instance);
             if (value.IsNullOrWhiteSpace()) throw new InvalidOperationException(
                 $"Entity {typeof(T).FullName} doesn't have a primary key value assigned.");
             return SqlParam.Create(PrimaryKeyFieldName, value.Trim());
@@ -95,14 +96,20 @@ namespace A5Soft.DAL.Core.MicroOrm
 
         internal override void LoadPrimaryKeyValue(T instance, LightDataRow row)
         {
-            var value = row.GetString(PrimaryKeyPropName) ?? string.Empty;
+            var index = row.GetExistingOrdinal(PrimaryKeyPropName);
+            OrmFieldMapBase<T>.EnsureTextColumn(row.Table.Columns[index].DataType, PrimaryKeyPropName);
+
+            var value = row.GetString(index) ?? string.Empty;
             PrimaryKeySetter(instance, value);
             if (PrimaryKeyUpdatable) UpdatedPrimaryKeySetter(instance, value);
         }
 
         internal override void LoadPrimaryKeyValue(T instance, ILightDataReader reader)
         {
-            var value = reader.GetString(PrimaryKeyPropName) ?? string.Empty;
+            var index = reader.GetOrdinal(PrimaryKeyPropName);
+            OrmFieldMapBase<T>.EnsureTextColumn(reader.GetFieldType(index), PrimaryKeyPropName);
+
+            var value = reader.GetString(index) ?? string.Empty;
             PrimaryKeySetter(instance, value);
             if (PrimaryKeyUpdatable) UpdatedPrimaryKeySetter(instance, value);
         }

@@ -96,9 +96,9 @@ namespace A5Soft.DAL.Core.MicroOrm
         /// <inheritdoc cref="IChildMap{TParent}.LoadChildAsync"/>
         public async Task LoadChildAsync(TParent instance, object parentId, IOrmService service, CancellationToken ct)
         {
-            if (service.IsNull()) throw new ArgumentNullException(nameof(service));
-            if (instance.IsNull()) throw new ArgumentNullException(nameof(instance));
-            if (parentId.IsNull()) throw new ArgumentNullException(nameof(parentId));
+            if (null == service) throw new ArgumentNullException(nameof(service));
+            if (null == instance) throw new ArgumentNullException(nameof(instance));
+            if (null == parentId) throw new ArgumentNullException(nameof(parentId));
 
             if (!PersistenceType.HasFlag(FieldPersistenceType.Read)) return;
 
@@ -111,11 +111,17 @@ namespace A5Soft.DAL.Core.MicroOrm
         public async Task SaveChildAsync(TParent instance, object parentId, string userId, int? scope, 
             bool scopeIsFlag, IOrmService service)
         {
-            if (service.IsNull()) throw new ArgumentNullException(nameof(service));
-            if (instance.IsNull()) throw new ArgumentNullException(nameof(instance));
-            if (parentId.IsNull()) throw new ArgumentNullException(nameof(parentId));
+            if (null == service) throw new ArgumentNullException(nameof(service));
+            if (null == instance) throw new ArgumentNullException(nameof(instance));
+            if (null == parentId) throw new ArgumentNullException(nameof(parentId));
+
+            // neither new nor changed children are saved outside the scope;
+            // the scope is null (i.e. includes everything) when the parent is inserted
+            if (!UpdateScope.IsInUpdateScope(scope, scopeIsFlag)) return;
 
             var childList = ValueGetter(instance);
+
+            if (null == childList) return;
 
             foreach (var child in childList)
             {
@@ -123,8 +129,7 @@ namespace A5Soft.DAL.Core.MicroOrm
                 var isDirty = IsDirtyGetter(child);
                 if (isNew && PersistenceType.HasFlag(FieldPersistenceType.Insert))
                     await service.ExecuteInsertChildAsync(child, parentId, userId);
-                else if (!isNew && isDirty && PersistenceType.HasFlag(FieldPersistenceType.Update)
-                    && UpdateScope.IsInUpdateScope(scope, scopeIsFlag))
+                else if (!isNew && isDirty && PersistenceType.HasFlag(FieldPersistenceType.Update))
                     await service.ExecuteUpdateAsync(child, userId, scope);
             }
         }

@@ -12,7 +12,6 @@ namespace A5Soft.DAL.Core.MicroOrm
     public sealed class FieldMapNullableEnum<T, TEnum> : ManagedOrmFieldMapBase<T, TEnum?>
         where T : class where TEnum : struct
     {
-
         /// <summary>
         /// for editable field
         /// </summary>
@@ -61,15 +60,14 @@ namespace A5Soft.DAL.Core.MicroOrm
         { }
 
 
-        internal override void SetValue(T instance, LightDataRow row)
+        internal override void SetValue(T instance, LightDataRow row, int index)
         {
-            ValueSetter(instance, row.GetEnumNullable<TEnum>(PropName));
+            ValueSetter(instance, row.GetEnumNullable<TEnum>(index));
         }
 
-        internal override void SetValue(T instance, ILightDataReader reader)
+        internal override void SetValue(T instance, ILightDataReader reader, int index)
         {
-            ValueSetter(instance, reader.GetEnumNullable<TEnum>(PropName));
+            ValueSetter(instance, reader.GetEnumNullable<TEnum>(index));
         }
-
     }
 }

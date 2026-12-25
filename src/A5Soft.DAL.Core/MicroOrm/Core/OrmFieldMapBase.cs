@@ -30,8 +30,9 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         protected OrmFieldMapBase(string dbFieldName, string propName, FieldPersistenceType persistenceType,
             int? updateScope)
         {
-            if (persistenceType.HasFlag(FieldPersistenceType.Insert | FieldPersistenceType.Update)
-                && dbFieldName.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(dbFieldName));
+            if ((persistenceType & (FieldPersistenceType.Insert | FieldPersistenceType.Update)) != 0
+                && dbFieldName.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(dbFieldName),
+                $"{typeof(T).Name}.{propName} is mapped for saving, but has no column name.");
 
             if (propName.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(propName));
 
@@ -86,14 +87,100 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// </summary>
         /// <param name="instance">an instance of business object to set the field value for</param>
         /// <param name="row">row that contains query data</param>
-        internal abstract void SetValue(T instance, LightDataRow row);
+        internal void LoadValue(T instance, LightDataRow row)
+        {
+            var index = row.GetExistingOrdinal(PropName);
+            if (ValueType == typeof(string)) EnsureTextColumn(row.Table.Columns[index].DataType, PropName);
+
+            try
+            {
+                SetValue(instance, row, index);
+            }
+            catch (FormatException ex)
+            {
+                throw new FormatException($"Failed to load {typeof(T).Name}.{PropName}. {ex.Message}", ex);
+            }
+        }
 
         /// <summary>
         /// Sets an instance field value from the query result.
         /// </summary>
         /// <param name="instance">an instance of business object to set the field value for</param>
         /// <param name="reader">query result set reader</param>
-        internal abstract void SetValue(T instance, ILightDataReader reader);
+        internal void LoadValue(T instance, ILightDataReader reader)
+        {
+            LoadValue(instance, reader, GetColumn(reader));
+        }
+
+        /// <summary>
+        /// Sets an instance field value from the query result.
+        /// </summary>
+        /// <param name="instance">an instance of business object to set the field value for</param>
+        /// <param name="reader">query result set reader</param>
+        /// <param name="index">index of the column that contains the value, see <see cref="GetColumn"/></param>
+        internal void LoadValue(T instance, ILightDataReader reader, int index)
+        {
+            try
+            {
+                SetValue(instance, reader, index);
+            }
+            catch (FormatException ex)
+            {
+                throw new FormatException($"Failed to load {typeof(T).Name}.{PropName}. {ex.Message}", ex);
+            }
+        }
+
+        /// <summary>
+        /// Gets an index of the column that contains the field value.
+        /// </summary>
+        /// <param name="reader">query result set reader</param>
+        /// <exception cref="InvalidOperationException">The column type does not match the property type.</exception>
+        internal int GetColumn(ILightDataReader reader)
+        {
+            var result = reader.GetOrdinal(PropName);
+            if (ValueType == typeof(string)) EnsureTextColumn(reader.GetFieldType(result), PropName);
+            return result;
+        }
+
+        /// <summary>
+        /// Converts a column value and sets it as an instance field value.
+        /// </summary>
+        /// <param name="instance">an instance of business object to set the field value for</param>
+        /// <param name="row">row that contains query data</param>
+        /// <param name="index">index of the column that contains the value</param>
+        internal abstract void SetValue(T instance, LightDataRow row, int index);
+
+        /// <summary>
+        /// Converts a column value and sets it as an instance field value.
+        /// </summary>
+        /// <param name="instance">an instance of business object to set the field value for</param>
+        /// <param name="reader">query result set reader</param>
+        /// <param name="index">index of the column that contains the value</param>
+        internal abstract void SetValue(T instance, ILightDataReader reader, int index);
+
+        /// <summary>
+        /// Gets a type that the column value is read as.
+        /// </summary>
+        internal abstract Type ValueType { get; }
+
+        /// <summary>
+        /// Ensures that a text property is not mapped to a column of a different type. The other types do not
+        /// need a check, because they fail to convert a wrong value, whereas any value has a text form.
+        /// </summary>
+        /// <param name="columnType">a type of the column</param>
+        /// <param name="propName">a name of the property that the column is mapped to</param>
+        /// <exception cref="InvalidOperationException">The column type does not match the property type.</exception>
+        internal static void EnsureTextColumn(Type columnType, string propName)
+        {
+            // MySqlConnector returns CHAR(36) as Guid and some of the calculated texts as byte[];
+            // type of a calculated SQLite column is unknown if the value in the first row is null
+            if (null == columnType || columnType == typeof(string) || columnType == typeof(char)
+                || columnType == typeof(Guid) || columnType == typeof(byte[])
+                || columnType == typeof(object) || columnType == typeof(DBNull)) return;
+
+            throw new InvalidOperationException(
+                $"{typeof(T).Name}.{propName} is mapped as String, but its column is {columnType.Name}.");
+        }
 
         /// <summary>
         /// Gets a database field name and an associated property name.

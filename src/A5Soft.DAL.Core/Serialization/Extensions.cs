@@ -22,27 +22,23 @@ namespace A5Soft.DAL.Core.Serialization
         /// as it has readonly properties. Therefore a POCO proxy is used.</remarks>
         public static string Serialize(this LightDataTable table, ISerializer serializer)
         {
-            if (table.IsNull()) throw new ArgumentNullException(nameof(table));
-            if (serializer.IsNull()) throw new ArgumentNullException(nameof(serializer));
+            if (null == table) throw new ArgumentNullException(nameof(table));
+            if (null == serializer) throw new ArgumentNullException(nameof(serializer));
 
             return serializer.Serialize(table.GetLightDataTableProxy());
         }
 
         /// <summary>
-        /// Serializes a <see cref="LightDataTable"/> instance to string
-        /// using the <see cref="XmlSerializer"/> (as a default implementation of <see cref="ISerializer"/>).
+        /// Serializes a <see cref="LightDataTable"/> instance to JSON.
         /// </summary>
         /// <param name="table">a <see cref="LightDataTable"/> instance to serialize</param>
-        /// <returns>serialized XML string that contains the table's data</returns>
-        /// <remarks><see cref="LightDataTable"/> is not serializable by all of the serializers
-        /// as it has readonly properties. Therefore a POCO proxy is used.</remarks>
+        /// <returns>serialized JSON string that contains the table's data</returns>
+        /// <remarks>The format is the same as the one used by Json.NET, i.e. JsonConvert.SerializeObject(table).</remarks>
         public static string Serialize(this LightDataTable table)
         {
-            if (table.IsNull()) throw new ArgumentNullException(nameof(table));
+            if (null == table) throw new ArgumentNullException(nameof(table));
 
-            var serializer = new XmlSerializer();
-
-            return serializer.Serialize(table.GetLightDataTableProxy());
+            return new JsonSerializer().Serialize(table);
         }
 
         /// <summary>
@@ -57,7 +53,7 @@ namespace A5Soft.DAL.Core.Serialization
         public static LightDataTable Deserialize(string serializedData, ISerializer serializer)
         {
             if (serializedData.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(serializedData));
-            if (serializer.IsNull()) throw new ArgumentNullException(nameof(serializer));
+            if (null == serializer) throw new ArgumentNullException(nameof(serializer));
 
             var proxy = serializer.Deserialize<LightDataTableProxy>(serializedData);
 
@@ -65,22 +61,15 @@ namespace A5Soft.DAL.Core.Serialization
         }
 
         /// <summary>
-        /// Deserializes a string to a <see cref="LightDataTable"/> instance 
-        /// using the <see cref="XmlSerializer"/> (as a default implementation of <see cref="ISerializer"/>).
+        /// Deserializes a JSON string to a <see cref="LightDataTable"/> instance.
         /// </summary>
-        /// <param name="serializedData">serialized string that contains the table's data</param>
+        /// <param name="serializedData">serialized JSON string that contains the table's data</param>
         /// <returns>a deserialized <see cref="LightDataTable"/> instance</returns>
-        /// <remarks><see cref="LightDataTable"/> is not serializable by all of the serializers
-        /// as it has readonly properties. Therefore a POCO proxy is used.</remarks>
         public static LightDataTable Deserialize(string serializedData)
         {
             if (serializedData.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(serializedData));
 
-            var serializer = new XmlSerializer();
-
-            var proxy = serializer.Deserialize<LightDataTableProxy>(serializedData);
-
-            return new LightDataTable(proxy);
+            return new JsonSerializer().Deserialize<LightDataTable>(serializedData);
         }
 
         /// <summary>
@@ -90,7 +79,7 @@ namespace A5Soft.DAL.Core.Serialization
         /// <param name="filePath">a path to the file</param>
         public static void SaveToXmlFile(this SqlRepository repository, string filePath)
         {
-            if (repository.IsNull()) throw new ArgumentNullException(nameof(repository));
+            if (null == repository) throw new ArgumentNullException(nameof(repository));
             if (filePath.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(filePath));
 
             var serializer = new XmlSerializer();
@@ -153,7 +142,7 @@ namespace A5Soft.DAL.Core.Serialization
         /// <param name="filePath">a path to the file</param>
         public static void SaveToXmlFile(this DbSchema.Schema schema, string filePath)
         {
-            if (schema.IsNull()) throw new ArgumentNullException(nameof(schema));
+            if (null == schema) throw new ArgumentNullException(nameof(schema));
             if (filePath.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(filePath));
 
             var serializer = new XmlSerializer();

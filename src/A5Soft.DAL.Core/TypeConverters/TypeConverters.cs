@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
@@ -12,11 +13,9 @@ namespace A5Soft.DAL.Core.TypeConverters
     /// </summary>
     public static class TypeConverters
     {
-
         private static readonly string[] _defaultDateTimeFormats =
-            new string[] { "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd", "HH:mm:ss" };
-        private static readonly int[] _possibleGuidStringLengths =
-            new int[] { 32, 36, 38, 61, 63 };
+            new string[] { "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd", "HH:mm:ss",
+                "yyyy-MM-dd HH:mm:ss.FFFFFFFK", "yyyy-MM-ddTHH:mm:ss.FFFFFFFK" };
 
         #region TryConvert
 
@@ -32,7 +31,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// and parse as string (or Int64).</remarks>
         public static bool TryConvertBool(this object value, out bool result)
         {
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -67,12 +66,12 @@ namespace A5Soft.DAL.Core.TypeConverters
                     result = false;
                     return true;
                 }
-                if (long.TryParse(strValue, NumberStyles.Any, CultureInfo.InvariantCulture, out long longValue))
+                if (long.TryParse(strValue, NumberStyles.Float, CultureInfo.InvariantCulture, out long longValue))
                 {
                     result = longValue > 0;
                     return true;
                 }
-                if (ulong.TryParse(strValue, NumberStyles.Any, CultureInfo.InvariantCulture, out ulong ulongValue))
+                if (ulong.TryParse(strValue, NumberStyles.Float, CultureInfo.InvariantCulture, out ulong ulongValue))
                 {
                     result = ulongValue > 0;
                     return true;
@@ -95,7 +94,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// parse as byte and return the value.</remarks>
         public static bool TryConvertByte(this object value, out byte result)
         {
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -122,7 +121,7 @@ namespace A5Soft.DAL.Core.TypeConverters
             }
 
             if (TryReadString(value, out string strValue) && !strValue.IsNullOrWhiteSpace() &&
-                byte.TryParse(strValue, NumberStyles.Any, CultureInfo.InvariantCulture, out byte byteResult))
+                byte.TryParse(strValue, NumberStyles.Float, CultureInfo.InvariantCulture, out byte byteResult))
             {
                 result = byteResult;
                 return true;
@@ -144,7 +143,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// parse as sbyte and return the value.</remarks>
         public static bool TryConvertSByte(this object value, out sbyte result)
         {
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -171,7 +170,7 @@ namespace A5Soft.DAL.Core.TypeConverters
             }
 
             if (TryReadString(value, out string strValue) && !strValue.IsNullOrWhiteSpace() &&
-                sbyte.TryParse(strValue, NumberStyles.Any, CultureInfo.InvariantCulture, out sbyte sbyteResult))
+                sbyte.TryParse(strValue, NumberStyles.Float, CultureInfo.InvariantCulture, out sbyte sbyteResult))
             {
                 result = sbyteResult;
                 return true;
@@ -194,7 +193,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// If the underlying value type is byte array, tries to convert to string using UTF8 encoding.</remarks>
         public static bool TryConvertChar(this object value, out char result)
         {
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -228,7 +227,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// tries to convert to string using UTF8 encoding and then parse as Guid.</remarks>
         public static bool TryConvertGuid(this object value, out Guid result)
         {
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -247,9 +246,8 @@ namespace A5Soft.DAL.Core.TypeConverters
             }
 
             if (TryReadString(value, out string strValue) && !strValue.IsNullOrWhiteSpace() &&
-                Array.IndexOf(_possibleGuidStringLengths, strValue.Trim().Length) > -1)
+                Guid.TryParse(strValue.Trim(), out result))
             {
-                result = new Guid(strValue.Trim());
                 return true;
             }
 
@@ -269,7 +267,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// parse as int16 and return the value.</remarks>
         public static bool TryConvertInt16(this object value, out short result)
         {
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -296,7 +294,7 @@ namespace A5Soft.DAL.Core.TypeConverters
             }
 
             if (TryReadString(value, out string strValue) && !strValue.IsNullOrWhiteSpace() &&
-                short.TryParse(strValue, NumberStyles.Any, CultureInfo.InvariantCulture, out short shortResult))
+                short.TryParse(strValue, NumberStyles.Float, CultureInfo.InvariantCulture, out short shortResult))
             {
                 result = shortResult;
                 return true;
@@ -318,7 +316,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// parse as uint16 and return the value.</remarks>
         public static bool TryConvertUInt16(this object value, out ushort result)
         {
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -345,7 +343,7 @@ namespace A5Soft.DAL.Core.TypeConverters
             }
 
             if (TryReadString(value, out string strValue) && !strValue.IsNullOrWhiteSpace() &&
-                ushort.TryParse(strValue, NumberStyles.Any, CultureInfo.InvariantCulture, out ushort shortResult))
+                ushort.TryParse(strValue, NumberStyles.Float, CultureInfo.InvariantCulture, out ushort shortResult))
             {
                 result = shortResult;
                 return true;
@@ -367,7 +365,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// parse as int32 and return the value.</remarks>
         public static bool TryConvertInt32(this object value, out int result)
         {
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -394,7 +392,7 @@ namespace A5Soft.DAL.Core.TypeConverters
             }
 
             if (TryReadString(value, out string strValue) && !strValue.IsNullOrWhiteSpace() &&
-                int.TryParse(strValue, NumberStyles.Any, CultureInfo.InvariantCulture, out int intResult))
+                int.TryParse(strValue, NumberStyles.Float, CultureInfo.InvariantCulture, out int intResult))
             {
                 result = intResult;
                 return true;
@@ -416,7 +414,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// parse as uint32 and return the value.</remarks>
         public static bool TryConvertUInt32(this object value, out uint result)
         {
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -443,7 +441,7 @@ namespace A5Soft.DAL.Core.TypeConverters
             }
 
             if (TryReadString(value, out string strValue) && !strValue.IsNullOrWhiteSpace() &&
-                uint.TryParse(strValue, NumberStyles.Any, CultureInfo.InvariantCulture, out uint uintResult))
+                uint.TryParse(strValue, NumberStyles.Float, CultureInfo.InvariantCulture, out uint uintResult))
             {
                 result = uintResult;
                 return true;
@@ -465,7 +463,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// parse as int64 and return the value.</remarks>
         public static bool TryConvertInt64(this object value, out long result)
         {
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -491,7 +489,7 @@ namespace A5Soft.DAL.Core.TypeConverters
             }
 
             if (TryReadString(value, out string strValue) && !strValue.IsNullOrWhiteSpace() &&
-                long.TryParse(strValue, NumberStyles.Any, CultureInfo.InvariantCulture, out long longRes))
+                long.TryParse(strValue, NumberStyles.Float, CultureInfo.InvariantCulture, out long longRes))
             {
                 result = longRes;
                 return true;
@@ -513,7 +511,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// parse as uint64 and return the value.</remarks>
         public static bool TryConvertUInt64(this object value, out ulong result)
         {
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -532,7 +530,7 @@ namespace A5Soft.DAL.Core.TypeConverters
             }
 
             if (TryReadString(value, out string strValue) && !strValue.IsNullOrWhiteSpace() &&
-                ulong.TryParse(strValue, NumberStyles.Any, CultureInfo.InvariantCulture, out ulong ulongRes))
+                ulong.TryParse(strValue, NumberStyles.Float, CultureInfo.InvariantCulture, out ulong ulongRes))
             {
                 result = ulongRes;
                 return true;
@@ -548,6 +546,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <param name="value">an object value to convert</param>
         /// <param name="result">converted value if success</param>
         /// <remarks>If the underlying value type is float, returns the value.
+        /// If the underlying value type is integer, returns the value as float.
         /// If the underlying value type is double and its value does not overflow, returns the value as float.
         /// If the underlying value type is decimal, converts it to float using decimal.ToSingle method.
         /// If the underlying value type is string, tries to parse value as float or double. 
@@ -555,7 +554,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// and parse as float or double.</remarks>
         public static bool TryConvertFloat(this object value, out float result)
         {
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -579,14 +578,26 @@ namespace A5Soft.DAL.Core.TypeConverters
                 return true;
             }
 
+            if (value.TryConvertInt64Internal(out long longValue))
+            {
+                result = longValue;
+                return true;
+            }
+
+            if (value is ulong ulongValue)
+            {
+                result = ulongValue;
+                return true;
+            }
+
             if (TryReadString(value, out string strValue) && !strValue.IsNullOrWhiteSpace())
             {
-                if (float.TryParse(strValue, NumberStyles.Any, CultureInfo.InvariantCulture, out float floatValue))
+                if (float.TryParse(strValue, NumberStyles.Float, CultureInfo.InvariantCulture, out float floatValue))
                 {
                     result = floatValue;
                     return true;
                 }
-                if (double.TryParse(strValue, NumberStyles.Any, CultureInfo.InvariantCulture, out double doubleValue)
+                if (double.TryParse(strValue, NumberStyles.Float, CultureInfo.InvariantCulture, out double doubleValue)
                     && doubleValue <= float.MaxValue && doubleValue >= float.MinValue)
                 {
                     result = (float)doubleValue;
@@ -604,6 +615,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <param name="value">an object value to convert</param>
         /// <param name="result">converted value if success</param>
         /// <remarks>If the underlying value type is double, returns the value.
+        /// If the underlying value type is integer, returns the value as double.
         /// If the underlying value type is float, returns the value as double.
         /// If the underlying value type is decimal, converts it to double using decimal.ToDouble method.
         /// If the underlying value type is string, tries to parse value as double. 
@@ -611,7 +623,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// and parse as double.</remarks>
         public static bool TryConvertDouble(this object value, out double result)
         {
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -635,8 +647,20 @@ namespace A5Soft.DAL.Core.TypeConverters
                 return true;
             }
 
+            if (value.TryConvertInt64Internal(out long longValue))
+            {
+                result = longValue;
+                return true;
+            }
+
+            if (value is ulong ulongValue)
+            {
+                result = ulongValue;
+                return true;
+            }
+
             if (TryReadString(value, out string strValue) && !strValue.IsNullOrWhiteSpace() &&
-                double.TryParse(strValue, NumberStyles.Any, CultureInfo.InvariantCulture, out double doubleValue))
+                double.TryParse(strValue, NumberStyles.Float, CultureInfo.InvariantCulture, out double doubleValue))
             {
                 result = doubleValue;
                 return true;
@@ -652,6 +676,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <param name="value">an object value to convert</param>
         /// <param name="result">converted value if success</param>
         /// <remarks>If the underlying value type is decimal, returns the value.
+        /// If the underlying value type is integer, returns the value as decimal.
         /// If the underlying value type is float and its value does not overflow,
         /// converts the value using Convert.ToDecimal method.
         /// If the underlying value type is double and its value does not overflow,
@@ -661,7 +686,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// and parse as decimal.</remarks>
         public static bool TryConvertDecimal(this object value, out decimal result)
         {
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -670,6 +695,18 @@ namespace A5Soft.DAL.Core.TypeConverters
             if (value is decimal decimalVal)
             {
                 result = decimalVal;
+                return true;
+            }
+
+            if (value.TryConvertInt64Internal(out long longValue))
+            {
+                result = longValue;
+                return true;
+            }
+
+            if (value is ulong ulongValue)
+            {
+                result = ulongValue;
                 return true;
             }
 
@@ -688,7 +725,7 @@ namespace A5Soft.DAL.Core.TypeConverters
             }
 
             if (TryReadString(value, out string strValue) && !strValue.IsNullOrWhiteSpace() &&
-                decimal.TryParse(strValue, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal decimalValue))
+                decimal.TryParse(strValue, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal decimalValue))
             {
                 result = decimalValue;
                 return true;
@@ -706,12 +743,13 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <remarks>If the underlying value type is DateTime, returns the value.
         /// If the underlying value type is int64, returns new DateTime(ticks).
         /// If the underlying value type is string, tries to parse value as DateTime
-        /// using default formats ("yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd", "HH:mm:ss"). 
-        /// if the underlying value type is byte[], tries to convert to string using UTF8 encoding 
+        /// using default formats ("yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd", "HH:mm:ss" and ISO 8601
+        /// with fractions of a second and a time zone).
+        /// if the underlying value type is byte[], tries to convert to string using UTF8 encoding
         /// and parse as DateTime.</remarks>
         public static bool TryConvertDateTime(this object value, out DateTime result)
         {
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -723,7 +761,7 @@ namespace A5Soft.DAL.Core.TypeConverters
                 return true;
             }
 
-            if (value is long ticksVal)
+            if (value is long ticksVal && ticksVal >= DateTime.MinValue.Ticks && ticksVal <= DateTime.MaxValue.Ticks)
             {
                 result = new DateTime(ticksVal);
                 return true;
@@ -757,7 +795,7 @@ namespace A5Soft.DAL.Core.TypeConverters
             if (formats.Any(f => f.IsNullOrWhiteSpace())) throw new ArgumentException(
                 Resources.TypeConverters_TryConvertDateTime_Empty_Format_Strings, nameof(formats));
 
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -769,7 +807,7 @@ namespace A5Soft.DAL.Core.TypeConverters
                 return true;
             }
 
-            if (value is long ticksVal)
+            if (value is long ticksVal && ticksVal >= DateTime.MinValue.Ticks && ticksVal <= DateTime.MaxValue.Ticks)
             {
                 result = new DateTime(ticksVal);
                 return true;
@@ -794,7 +832,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <remarks>Only succedes if the underlying value type is byte[] or the value is null.</remarks>
         public static bool TryConvertByteArray(this object value, out byte[] result)
         {
-            if (value.IsNull())
+            if (null == value)
             {
                 result = null;
                 return true;
@@ -802,10 +840,10 @@ namespace A5Soft.DAL.Core.TypeConverters
 
             if (value is byte[] arrayVal)
             {
-                result = (byte[])arrayVal.Clone(); 
+                result = (byte[])arrayVal.Clone();
                 return true;
             }
-        
+
             result = null;
             return false;
         }
@@ -817,17 +855,18 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <param name="value">an object value to convert</param>
         /// <param name="result">converted value if success</param>
         /// <remarks>If the underlying value type is the specified Enum type, returns the value.
-        /// If the underlying value type is integer and an enum value is defined for its value,
+        /// If the underlying value type is integer and an enum value is defined for its value
+        /// (or its value is a combination of the values defined for a [Flags] enum),
         /// returns the respective enum value.
-        /// If the underlying value type is string, tries to parse value as the enum or as an integer. 
-        /// if the underlying value type is byte[], tries to convert to string using UTF8 encoding 
+        /// If the underlying value type is string, tries to parse value as the enum or as an integer.
+        /// if the underlying value type is byte[], tries to convert to string using UTF8 encoding
         /// and parse the string as enum or integer.</remarks>
         public static bool TryConvertEnum<T>(this object value, out T result) where T : struct
         {
             if (!typeof(T).IsEnum) throw new ArgumentException(string.Format(
                 Properties.Resources.TypeConverters_ValueIsNotEnumeration, typeof(T).FullName));
 
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -839,23 +878,11 @@ namespace A5Soft.DAL.Core.TypeConverters
                 return true;
             }
 
-            if (value.TryConvertInt64Internal(out long longVal) && longVal <= int.MaxValue
-                && longVal >= int.MinValue && Enum.IsDefined(typeof(T), (int)longVal))
-            {
-                result = (T)(object)(int)longVal;
-                return true;
-            }
+            if (value.TryConvertInt64Internal(out long longVal)
+                && EnumValues<T>.TryGet(longVal, out result)) return true;
 
-            if (TryReadString(value, out string strValue) && !strValue.IsNullOrWhiteSpace())
-            {
-                if (Enum.TryParse(strValue.Trim(), true, out result)) return true;
-                if (int.TryParse(strValue, NumberStyles.Any, CultureInfo.InvariantCulture, out int intValue)
-                    && Enum.IsDefined(typeof(T), intValue))
-                {
-                    result = (T)(object)intValue;
-                    return true;
-                }
-            }
+            if (TryReadString(value, out string strValue) && !strValue.IsNullOrWhiteSpace()
+                && Enum.TryParse(strValue.Trim(), true, out result)) return true;
 
             result = default;
             return false;
@@ -874,7 +901,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static bool? GetBooleanNullable(this object value)
         {
-            if (value.IsNull()) return null;
+            if (null == value) return null;
 
             if (value.TryConvertBool(out bool result)) return result;
 
@@ -890,7 +917,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static byte? GetByteNullable(this object value)
         {
-            if (value.IsNull()) return null;
+            if (null == value) return null;
 
             if (value.TryConvertByte(out byte result)) return result;
 
@@ -906,7 +933,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static sbyte? GetSByteNullable(this object value)
         {
-            if (value.IsNull()) return null;
+            if (null == value) return null;
 
             if (value.TryConvertSByte(out sbyte result)) return result;
 
@@ -922,7 +949,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static char? GetCharNullable(this object value)
         {
-            if (value.IsNull()) return null;
+            if (null == value) return null;
 
             if (value.TryConvertChar(out char result)) return result;
 
@@ -938,7 +965,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static Guid? GetGuidNullable(this object value)
         {
-            if (value.IsNull()) return null;
+            if (null == value) return null;
 
             if (value.TryConvertGuid(out Guid result)) return result;
 
@@ -954,7 +981,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static short? GetInt16Nullable(this object value)
         {
-            if (value.IsNull()) return new short?();
+            if (null == value) return new short?();
 
             if (value.TryConvertInt16(out short result)) return result;
 
@@ -970,7 +997,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static int? GetInt32Nullable(this object value)
         {
-            if (value.IsNull()) return null;
+            if (null == value) return null;
 
             if (value.TryConvertInt32(out int result)) return result;
 
@@ -986,7 +1013,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static long? GetInt64Nullable(this object value)
         {
-            if (value.IsNull()) return null;
+            if (null == value) return null;
 
             if (value.TryConvertInt64(out long result)) return result;
 
@@ -1002,7 +1029,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static float? GetFloatNullable(this object value)
         {
-            if (value.IsNull()) return null;
+            if (null == value) return null;
 
             if (value.TryConvertFloat(out float result)) return result;
 
@@ -1018,7 +1045,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static double? GetDoubleNullable(this object value)
         {
-            if (value.IsNull()) return null;
+            if (null == value) return null;
 
             if (value.TryConvertDouble(out double result)) return result;
 
@@ -1034,7 +1061,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static decimal? GetDecimalNullable(this object value)
         {
-            if (value.IsNull()) return null;
+            if (null == value) return null;
 
             if (value.TryConvertDecimal(out decimal result)) return result;
 
@@ -1051,7 +1078,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static DateTime? GetDateTimeNullable(this object value)
         {
-            if (value.IsNull()) return null;
+            if (null == value) return null;
 
             if (value.TryConvertDateTime(out DateTime result)) return result;
 
@@ -1068,7 +1095,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static DateTime? GetDateTimeNullable(this object value, string[] formats)
         {
-            if (value.IsNull()) return null;
+            if (null == value) return null;
 
             if (value.TryConvertDateTime(formats, out DateTime result)) return result;
 
@@ -1104,7 +1131,7 @@ namespace A5Soft.DAL.Core.TypeConverters
             if (!typeof(T).IsEnum) throw new ArgumentException(string.Format(
                 Properties.Resources.TypeConverters_ValueIsNotEnumeration, typeof(T).FullName));
 
-            if (value.IsNull()) return null;
+            if (null == value) return null;
 
             if (value.TryConvertEnum(out T result)) return result;
 
@@ -1252,17 +1279,19 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <param name="value">an object value to convert</param>
         /// <remarks>Returns null if the underlying value is null.
         /// Tries to convert to string using UTF8 encoding if the underlying value type is byte array.
-        /// Invokes ToString in other cases.</remarks>
+        /// Uses invariant culture in other cases (yyyy-MM-dd HH:mm:ss for dates).</remarks>
         public static string GetString(this object value)
         {
-            if (value.IsNull()) return null;
+            if (null == value) return null;
 
             if (value is string strVal) return strVal;
 
-            if (value is byte[] arrayVal && TryReadString(arrayVal, out string stringValue)) 
-                return stringValue;
+            if (value is byte[] arrayVal) return Encoding.UTF8.GetString(arrayVal);
 
-            return value.ToString();
+            if (value is DateTime dateVal)
+                return dateVal.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+
+            return Convert.ToString(value, CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -1363,7 +1392,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <remarks>If the underlying value type is numeric (except for uint64), returns value as long.</remarks>
         private static bool TryConvertInt64Internal(this object value, out long result)
         {
-            if (value.IsNull())
+            if (null == value)
             {
                 result = 0;
                 return false;
@@ -1410,6 +1439,13 @@ namespace A5Soft.DAL.Core.TypeConverters
                 result = (long)ulongVal;
                 return true;
             }
+            // e.g. MySql returns SUM of an integer column as DECIMAL
+            if (value is decimal decimalVal && decimal.Truncate(decimalVal) == decimalVal
+                && decimalVal <= long.MaxValue && decimalVal >= long.MinValue)
+            {
+                result = (long)decimalVal;
+                return true;
+            }
 
             result = 0;
             return false;
@@ -1424,7 +1460,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// If the underlying value type is numeric and non negative, returns value as ulong.</remarks>
         private static bool TryConvertUInt64Internal(this object value, out ulong result)
         {
-            if (value.IsNull())
+            if (null == value)
             {
                 result = 0;
                 return false;
@@ -1483,15 +1519,44 @@ namespace A5Soft.DAL.Core.TypeConverters
         {
             if (null == formats || formats.Length < 1) throw new ArgumentNullException(nameof(formats));
 
-            foreach (var format in formats)
-            {
-                if (DateTime.TryParseExact(source, formats, CultureInfo.InvariantCulture,
-                    DateTimeStyles.None, out result)) return true;
-            }
-
-            result = DateTime.MinValue;
-            return false;
+            return DateTime.TryParseExact(source, formats, CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind, out result);
         }
 
+        /// <summary>
+        /// Values of an enumeration (of any underlying type) by their numeric values.
+        /// </summary>
+        private static class EnumValues<T> where T : struct
+        {
+            private static readonly Dictionary<long, T> _values = GetValues();
+            private static readonly bool _isFlags = typeof(T).IsDefined(typeof(FlagsAttribute), false);
+            private static readonly long _allFlags = _values.Keys.Aggregate(0L, (result, value) => result | value);
+
+
+            /// <summary>
+            /// Gets an enumeration value if the number is defined or, for [Flags], is a combination of the defined ones.
+            /// </summary>
+            public static bool TryGet(long number, out T result)
+            {
+                if (_values.TryGetValue(number, out result)) return true;
+                if (!_isFlags || (number & ~_allFlags) != 0) return false;
+
+                result = (T)Enum.ToObject(typeof(T), number);
+                return true;
+            }
+
+            private static Dictionary<long, T> GetValues()
+            {
+                var isUInt64 = Enum.GetUnderlyingType(typeof(T)) == typeof(ulong);
+
+                var result = new Dictionary<long, T>();
+                foreach (T value in Enum.GetValues(typeof(T)))
+                {
+                    result.TryAdd(isUInt64 ? unchecked((long)Convert.ToUInt64(value)) : Convert.ToInt64(value), value);
+                }
+
+                return result;
+            }
+        }
     }
 }

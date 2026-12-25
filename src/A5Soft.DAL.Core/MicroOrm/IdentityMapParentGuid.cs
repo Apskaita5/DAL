@@ -31,9 +31,19 @@ namespace A5Soft.DAL.Core.MicroOrm
         public override bool PrimaryKeyUpdatable { get; }
 
 
+        internal override void InitPrimaryKey(T instance, ISqlAgent agent)
+        {
+            if (HasPrimaryKey(instance)) return;
+
+            PrimaryKeySetter(instance, agent.TimeOrderedGuidKeys
+                ? TimeOrderedGuid.Create(agent.GuidStoredAsBlob)
+                : Guid.NewGuid());
+        }
+
         internal override SqlParam GetPrimaryKeyParamForInsert(T instance)
         {
-            if (!PrimaryKeyGetter(instance).HasValue) PrimaryKeySetter(instance, Guid.NewGuid());
+            // the key is only missing here if OrmEntityMap.GetParamsForInsert is called directly
+            if (!HasPrimaryKey(instance)) PrimaryKeySetter(instance, Guid.NewGuid());
             var value = PrimaryKeyGetter(instance).Value;
             return SqlParam.Create(PrimaryKeyFieldName, value);
         }

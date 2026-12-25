@@ -14,7 +14,6 @@ namespace A5Soft.DAL.Core.SqlDictionary
     [Serializable]
     public sealed class SqlRepository
     {
-
         #region Private Fields
 
         private string _application = string.Empty;
@@ -25,7 +24,7 @@ namespace A5Soft.DAL.Core.SqlDictionary
         private List<SqlRepositoryItem> _items = new List<SqlRepositoryItem>();
 
         #endregion
-        
+
         #region Properties
 
         /// <summary>
@@ -76,7 +75,7 @@ namespace A5Soft.DAL.Core.SqlDictionary
         /// before loading new ones</param>
         public void Load(SqlRepository repository, bool clearCurrentItems = false)
         {
-            if (repository.IsNull()) throw new ArgumentNullException(nameof(repository));
+            if (null == repository) throw new ArgumentNullException(nameof(repository));
 
             if (clearCurrentItems)
             {
@@ -90,7 +89,7 @@ namespace A5Soft.DAL.Core.SqlDictionary
             if (null != repository._items && repository._items.Count > 0) 
                 _items.AddRange(repository._items);
         }
-        
+
 
         /// <summary>
         /// Gets a token - query dictionary for the repository.
@@ -159,6 +158,8 @@ namespace A5Soft.DAL.Core.SqlDictionary
             return _items
                 .Where(entry => !string.IsNullOrWhiteSpace(entry.UsedByTypes))
                 .SelectMany(entry => entry.UsedByTypes.Split(new string[] { ";" }, StringSplitOptions.RemoveEmptyEntries))
+                .Select(type => type.Trim())
+                .Where(type => type.Length > 0)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(val => val)
                 .ToList();

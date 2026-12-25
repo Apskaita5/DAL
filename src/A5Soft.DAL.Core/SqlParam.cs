@@ -50,9 +50,9 @@ namespace A5Soft.DAL.Core
         /// <param name="sqlAgent">an SqlAgent that requests value and holds formatting preferences</param>
         public object GetValue(ISqlAgent sqlAgent)
         {
-            if (sqlAgent.IsNull()) throw new ArgumentNullException(nameof(sqlAgent));
+            if (null == sqlAgent) throw new ArgumentNullException(nameof(sqlAgent));
 
-            if (Value.IsNull()) return null;
+            if (null == Value) return null;
 
             if (ValueType == typeof(bool) && sqlAgent.BooleanStoredAsTinyInt)
             {
@@ -166,7 +166,7 @@ namespace A5Soft.DAL.Core
         /// </summary>
         private static object ResolveValue(object originalObject)
         {
-            if (originalObject.IsNull()) return null;
+            if (null == originalObject) return null;
 
             if (originalObject is byte byteVal)
             {

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Runtime.Serialization;
 
 namespace A5Soft.DAL.Core.Serialization
 {
@@ -6,10 +7,20 @@ namespace A5Soft.DAL.Core.Serialization
     /// A data proxy class used to serialize LightDataRow.
     /// </summary>
     [Serializable]
+    [DataContract(Name = "row", Namespace = "")]
     internal sealed class LightDataRowProxy
     {
+        /// <summary>
+        /// Gets or sets the values as text, see <see cref="SerializedValue"/>.
+        /// </summary>
+        [DataMember(Name = "v", Order = 0)]
+        public string[] Values { get; set; }
 
-        public Object[] Values { get; set; }
-
+        /// <summary>
+        /// Gets or sets type names of the values that have a different type than the column;
+        /// null if there are none.
+        /// </summary>
+        [DataMember(Name = "t", Order = 1, EmitDefaultValue = false)]
+        public string[] Types { get; set; }
     }
 }

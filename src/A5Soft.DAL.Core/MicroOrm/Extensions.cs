@@ -14,7 +14,7 @@ namespace A5Soft.DAL.Core.MicroOrm
         /// <param name="sqlAgent">an SqlAgent that defines naming convention</param>
         public static string ToConventional(this string unformatedName, ISqlAgent sqlAgent)
         {
-            if (sqlAgent.IsNull()) throw new ArgumentNullException(nameof(sqlAgent));
+            if (null == sqlAgent) throw new ArgumentNullException(nameof(sqlAgent));
             if (unformatedName.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(unformatedName));
             if (sqlAgent.AllSchemaNamesLowerCased) return unformatedName.Trim().ToLower();
             return unformatedName.Trim();

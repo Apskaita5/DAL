@@ -85,7 +85,7 @@ namespace A5Soft.DAL.Core.DbSchema
             if (_name.IndexOf(" ", StringComparison.OrdinalIgnoreCase) >= 0) AddError(result, nameof(Name), 
                 Properties.Resources.DbTableSchema_TableNameContainsEmptySpaces);
 
-            if (_fields.IsNull() || _fields.Count < 1) AddError(result, nameof(Fields), 
+            if (null == _fields || _fields.Count < 1) AddError(result, nameof(Fields), 
                 Properties.Resources.DbTableSchema_FieldListEmpty);
 
             return result;

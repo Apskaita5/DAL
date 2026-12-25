@@ -1,7 +1,5 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 
 namespace A5Soft.DAL.Core.DbSchema
 {
@@ -11,7 +9,7 @@ namespace A5Soft.DAL.Core.DbSchema
             {DbDataType.Integer, DbDataType.IntegerBig, DbDataType.IntegerMedium,
             DbDataType.IntegerSmall, DbDataType.IntegerTiny};
         private static readonly DbDataType[] _floatDbDataTypes = new DbDataType[]
-            {DbDataType.Float, DbDataType.Double};
+            {DbDataType.Float, DbDataType.Real, DbDataType.Double};
         private static readonly DbDataType[] _lengthDbDataTypes = new DbDataType[]
             {DbDataType.Char, DbDataType.VarChar, DbDataType.Decimal};
         private static readonly DbDataType[] _collatedDbDataTypes = new DbDataType[]
@@ -53,7 +51,5 @@ namespace A5Soft.DAL.Core.DbSchema
         {
             return (_collatedDbDataTypes.Contains(dbDataType));
         }
-
-
     }
 }

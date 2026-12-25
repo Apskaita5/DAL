@@ -10,7 +10,6 @@ namespace A5Soft.DAL.Core.MicroOrm
     /// <typeparam name="T">a type of the business object that the field belongs to</typeparam>
     public sealed class FieldMapInsertedBy<T> : ManagedOrmFieldMapBase<T, string> where T : class
     {
-
         /// <summary>
         /// create a new description how a business object audit property (field) for "created by user" is persisted in a database;
         /// </summary>
@@ -30,14 +29,14 @@ namespace A5Soft.DAL.Core.MicroOrm
             return SqlParam.Create(DbFieldName, ValueGetter(instance) ?? string.Empty);
         }
 
-        internal override void SetValue(T instance, LightDataRow row)
+        internal override void SetValue(T instance, LightDataRow row, int index)
         {
-            ValueSetter(instance, row.GetString(PropName) ?? string.Empty);
+            ValueSetter(instance, row.GetString(index) ?? string.Empty);
         }
 
-        internal override void SetValue(T instance, ILightDataReader reader)
+        internal override void SetValue(T instance, ILightDataReader reader, int index)
         {
-            ValueSetter(instance, reader.GetString(PropName) ?? string.Empty);
+            ValueSetter(instance, reader.GetString(index) ?? string.Empty);
         }
 
         internal void InitValue(T instance, string userId, FieldMapUpdatedBy<T> updatedByFieldMap)
@@ -47,6 +46,5 @@ namespace A5Soft.DAL.Core.MicroOrm
             ValueSetter(instance, userId);
             updatedByFieldMap?.InitValue(instance, userId);
         }
-
     }
 }

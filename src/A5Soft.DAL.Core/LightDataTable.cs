@@ -1,35 +1,41 @@
-﻿using System;
+﻿using A5Soft.DAL.Core.Serialization;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.Common;
+using System.Runtime.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
-using A5Soft.DAL.Core.Serialization;
 
 namespace A5Soft.DAL.Core
 {
+    /// <summary>
+    /// Represents a table of data in memory.
+    /// </summary>
+    /// <remarks>Can be serialized as JSON either by the <see cref="Serialization.Extensions"/> methods or by a serializer
+    /// that supports <see cref="DataContractAttribute"/> (e.g. Json.NET), including the tables that are
+    /// properties of other objects.</remarks>
     [Serializable]
+    [DataContract(Name = "table", Namespace = "")]
     public sealed class LightDataTable
     {
-
-        private readonly List<string> _dateTimeFormats = new List<string>();
+        private List<string> _dateTimeFormats = new List<string>();
         private string _tableName = string.Empty;
-
 
         /// <summary>
         /// Gets the collection of columns that belong to this table.
         /// </summary>
-        /// <value>A LightDataColumnCollection that contains the collection of LightDataColumn objects for the table. 
+        /// <value>A LightDataColumnCollection that contains the collection of LightDataColumn objects for the table.
         /// An empty collection is returned if no LightDataColumn objects exist.</value>
         /// <remarks>The LightDataColumnCollection determines the schema of a table by defining the data type of each column.</remarks>
-        public LightDataColumnCollection Columns { get; }
+        public LightDataColumnCollection Columns { get; private set; }
 
         /// <summary>
         /// Gets the collection of rows that belong to this table.
         /// </summary>
-        /// <value>A LightDataRowCollection that contains the collection of LightDataRow objects for the table. 
+        /// <value>A LightDataRowCollection that contains the collection of LightDataRow objects for the table.
         /// An empty collection is returned if no LightDataRow objects exist.</value>
-        public LightDataRowCollection Rows { get; }
+        public LightDataRowCollection Rows { get; private set; }
 
         /// <summary>
         /// Gets or sets the name of the LightDataTable instance.
@@ -49,7 +55,6 @@ namespace A5Soft.DAL.Core
             get { return _dateTimeFormats; }
         }
 
-
         /// <summary>
         /// Initializes a new LightDataTable instance.
         /// </summary>
@@ -64,7 +69,7 @@ namespace A5Soft.DAL.Core
         /// </summary>
         public LightDataTable(IDataReader reader) : this()
         {
-            if (reader.IsNull()) throw new ArgumentNullException(nameof(reader));
+            if (null == reader) throw new ArgumentNullException(nameof(reader));
 
             if (!reader.Read())
             {
@@ -82,27 +87,24 @@ namespace A5Soft.DAL.Core
         /// <param name="proxy">a serialization proxy to load the data from</param>
         internal LightDataTable(LightDataTableProxy proxy) : this()
         {
-             if (proxy.IsNull()) throw new ArgumentNullException(nameof(proxy));
+            if (null == proxy) throw new ArgumentNullException(nameof(proxy));
 
-             _tableName = proxy.TableName;
-
-            _dateTimeFormats = proxy.DateTimeFormats ?? new List<string>();
-
-            foreach (var column in proxy.Columns)
-            {
-                Columns.Add(new LightDataColumn(column));
-            }
-
-            foreach (var row in proxy.Rows)
-            {
-                Rows.Add(new LightDataRow(this, row));
-            }
+            Load(proxy);
         }
 
+        /// <summary>
+        /// Used by the serializers that are set up to prefer a constructor with the most parameters.
+        /// </summary>
+        /// <param name="data">the serialized member, see <see cref="SerializedData"/></param>
+        /// <param name="context">not used, only makes this constructor the one with the most parameters</param>
+        private LightDataTable(LightDataTableProxy data, StreamingContext context) : this()
+        {
+            if (null != data) Load(data);
+        }
 
         public static async Task<LightDataTable> CreateAsync(DbDataReader reader, CancellationToken ct = default)
         {
-            if (reader.IsNull()) throw new ArgumentNullException(nameof(reader));
+            if (null == reader) throw new ArgumentNullException(nameof(reader));
 
             var result = new LightDataTable();
 
@@ -118,15 +120,14 @@ namespace A5Soft.DAL.Core
             return result;
         }
 
-        
-
         internal LightDataTableProxy GetLightDataTableProxy()
         {
             return new LightDataTableProxy
             {
                 Columns = Columns.ToProxyList(),
                 Rows = Rows.ToProxyList(),
-                TableName = _tableName
+                TableName = _tableName.IsNullOrWhiteSpace() ? null : _tableName,
+                DateTimeFormats = _dateTimeFormats.Count < 1 ? null : new List<string>(_dateTimeFormats)
             };
         }
 
@@ -136,7 +137,13 @@ namespace A5Soft.DAL.Core
         /// <returns></returns>
         public LightDataTable Clone()
         {
-            return new LightDataTable(this.GetLightDataTableProxy());
+            var result = new LightDataTable { TableName = _tableName };
+            result.DateTimeFormats.AddRange(_dateTimeFormats);
+
+            foreach (var column in Columns) result.Columns.AddCopy(column.Clone());
+            foreach (var row in Rows) result.Rows.Add(row.Clone(result));
+
+            return result;
         }
 
         /// <summary>
@@ -162,6 +169,47 @@ namespace A5Soft.DAL.Core
                 }
             }
             return result;
+        }
+
+        private void Load(LightDataTableProxy proxy)
+        {
+            _tableName = proxy.TableName ?? string.Empty;
+            _dateTimeFormats = proxy.DateTimeFormats ?? new List<string>();
+
+            foreach (var column in proxy.Columns ?? new List<LightDataColumnProxy>())
+            {
+                Columns.AddCopy(new LightDataColumn(column));
+            }
+
+            foreach (var row in proxy.Rows ?? new List<LightDataRowProxy>())
+            {
+                Rows.Add(new LightDataRow(this, row));
+            }
+        }
+
+        /// <summary>
+        /// The only member that is serialized.
+        /// </summary>
+        [DataMember(Name = "data", EmitDefaultValue = false)]
+        private LightDataTableProxy SerializedData
+        {
+            // null for an empty table, otherwise Json.NET would fill the existing value instead of setting a new one
+            get => Columns.Count < 1 ? null : GetLightDataTableProxy();
+            set { if (null != value) Load(value); }
+        }
+
+        /// <summary>
+        /// Initializes the table if the serializer does not invoke a constructor.
+        /// </summary>
+        [OnDeserializing]
+        private void OnDeserializing(StreamingContext context)
+        {
+            if (null != Columns) return;
+
+            _tableName = string.Empty;
+            _dateTimeFormats = new List<string>();
+            Columns = new LightDataColumnCollection(this);
+            Rows = new LightDataRowCollection(this);
         }
     }
 }

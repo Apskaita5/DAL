@@ -10,7 +10,6 @@ namespace A5Soft.DAL.Core.MicroOrm
     /// <typeparam name="T">a type of the business object that the field belongs to</typeparam>
     public sealed class FieldMapDateTime<T> : ManagedOrmFieldMapBase<T, DateTime> where T : class
     {
-
         /// <summary>
         /// for editable field
         /// </summary>
@@ -57,15 +56,14 @@ namespace A5Soft.DAL.Core.MicroOrm
                 valueSetter, null, null) { }
 
 
-        internal override void SetValue(T instance, LightDataRow row)
+        internal override void SetValue(T instance, LightDataRow row, int index)
         {
-            ValueSetter(instance, row.GetDateTime(PropName));
+            ValueSetter(instance, row.GetDateTime(index));
         }
 
-        internal override void SetValue(T instance, ILightDataReader reader)
+        internal override void SetValue(T instance, ILightDataReader reader, int index)
         {
-            ValueSetter(instance, reader.GetDateTime(PropName));
+            ValueSetter(instance, reader.GetDateTime(index));
         }
-
     }
 }

@@ -112,6 +112,15 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         #region Internal Mapping Methods        
 
         /// <summary>
+        /// Creates a primary key before the insert if the <paramref name="instance"/> doesn't have one.
+        /// Only overridden by the identity maps that create keys themselves. By default does nothing,
+        /// because the key is set by the application.
+        /// </summary>
+        /// <param name="instance">an instance of business object that will be inserted</param>
+        /// <param name="agent">an agent that will insert the instance, its settings define how the key is created</param>
+        internal virtual void InitPrimaryKey(T instance, ISqlAgent agent) { }
+
+        /// <summary>
         /// Gets an <see cref="SqlParam">SQL query parameter</see> for primary key value to be inserted into the database.
         /// Primary key field name shall be used as a parameter name.
         /// </summary>

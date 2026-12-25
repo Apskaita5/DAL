@@ -25,8 +25,9 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         protected OrmLookupFieldMapBase(string dbFieldName, string propName, FieldPersistenceType persistenceType,
             int? updateScope)
         {
-            if (persistenceType.HasFlag(FieldPersistenceType.Insert | FieldPersistenceType.Update)
-                && dbFieldName.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(dbFieldName));
+            if ((persistenceType & (FieldPersistenceType.Insert | FieldPersistenceType.Update)) != 0
+                && dbFieldName.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(dbFieldName),
+                $"{typeof(TEntity).Name}.{propName} is mapped for saving, but has no column name.");
 
             if (propName.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(propName));
 

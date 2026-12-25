@@ -50,7 +50,7 @@ namespace A5Soft.DAL.Core
         {
             InitFieldDictionary();
             EnsureIndexIsValid(i);
-            return _fieldDictionary.First(e => e.Value == i).Key;
+            return _reader.GetName(i);
         }
 
         /// <summary>
@@ -111,8 +111,14 @@ namespace A5Soft.DAL.Core
         /// <returns></returns>
         public async Task CloseAsync()
         {
-            await CloseReaderAsync();
-            if (!_isTransaction) await CloseConnectionAsync();
+            try
+            {
+                await CloseReaderAsync();
+            }
+            finally
+            {
+                if (!_isTransaction) await CloseConnectionAsync();
+            }
         }
 
         /// <summary>
@@ -334,7 +340,7 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(i, true);
 
-            if (DateTimeFormats.IsNull() || DateTimeFormats.Count < 1)
+            if (null == DateTimeFormats || DateTimeFormats.Count < 1)
             {
                 if (value.TryConvertDateTime(out DateTime result)) return result;
             }
@@ -342,7 +348,7 @@ namespace A5Soft.DAL.Core
             {
                 if (value.TryConvertDateTime(DateTimeFormats.ToArray(), out DateTime result)) return result;
             }
-            throw new ConversionException(value, typeof(decimal), i);
+            throw new ConversionException(value, typeof(DateTime), i);
         }
 
         /// <summary>
@@ -400,7 +406,7 @@ namespace A5Soft.DAL.Core
         public bool? GetNullableBoolean(int i)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertBool(out bool result)) return result;
             throw new ConversionException(value, typeof(bool), i);
         }
@@ -415,7 +421,7 @@ namespace A5Soft.DAL.Core
         public byte? GetByteNullable(int i)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertByte(out byte result)) return result;
             throw new ConversionException(value, typeof(byte), i);
         }
@@ -430,7 +436,7 @@ namespace A5Soft.DAL.Core
         public sbyte? GetSByteNullable(int i)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertSByte(out sbyte result)) return result;
             throw new ConversionException(value, typeof(sbyte), i);
         }
@@ -445,7 +451,7 @@ namespace A5Soft.DAL.Core
         public char? GetCharNullable(int i)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertChar(out char result)) return result;
             throw new ConversionException(value, typeof(char), i);
         }
@@ -460,7 +466,7 @@ namespace A5Soft.DAL.Core
         public Guid? GetGuidNullable(int i)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertGuid(out Guid result)) return result;
             throw new ConversionException(value, typeof(Guid), i);
         }
@@ -475,7 +481,7 @@ namespace A5Soft.DAL.Core
         public short? GetInt16Nullable(int i)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertInt16(out short result)) return result;
             throw new ConversionException(value, typeof(short), i);
         }
@@ -490,7 +496,7 @@ namespace A5Soft.DAL.Core
         public int? GetInt32Nullable(int i)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertInt32(out int result)) return result;
             throw new ConversionException(value, typeof(int), i);
         }
@@ -505,7 +511,7 @@ namespace A5Soft.DAL.Core
         public long? GetInt64Nullable(int i)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertInt64(out long result)) return result;
             throw new ConversionException(value, typeof(long), i);
         }
@@ -520,7 +526,7 @@ namespace A5Soft.DAL.Core
         public float? GetFloatNullable(int i)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertFloat(out float result)) return result;
             throw new ConversionException(value, typeof(float), i);
         }
@@ -535,7 +541,7 @@ namespace A5Soft.DAL.Core
         public double? GetDoubleNullable(int i)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertDouble(out double result)) return result;
             throw new ConversionException(value, typeof(double), i);
         }
@@ -550,7 +556,7 @@ namespace A5Soft.DAL.Core
         public decimal? GetDecimalNullable(int i)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertDecimal(out decimal result)) return result;
             throw new ConversionException(value, typeof(decimal), i);
         }
@@ -568,9 +574,9 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(i, false);
 
-            if (value.IsNull()) return null;
+            if (null == value) return null;
 
-            if (DateTimeFormats.IsNull() || DateTimeFormats.Count < 1)
+            if (null == DateTimeFormats || DateTimeFormats.Count < 1)
             {
                 if (value.TryConvertDateTime(out DateTime result)) return result;
             }
@@ -596,7 +602,7 @@ namespace A5Soft.DAL.Core
                 Properties.Resources.TypeConverters_ValueIsNotEnumeration, typeof(T).FullName));
 
             var value = GetValueForCast(i, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertEnum(out T result)) return result;
 
             throw new ConversionException(value, typeof(T), i);
@@ -797,7 +803,7 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(columnName, true);
 
-            if (DateTimeFormats.IsNull() || DateTimeFormats.Count < 1)
+            if (null == DateTimeFormats || DateTimeFormats.Count < 1)
             {
                 if (value.TryConvertDateTime(out DateTime result)) return result;
             }
@@ -805,7 +811,7 @@ namespace A5Soft.DAL.Core
             {
                 if (value.TryConvertDateTime(DateTimeFormats.ToArray(), out DateTime result)) return result;
             }
-            throw new ConversionException(value, typeof(decimal), columnName);
+            throw new ConversionException(value, typeof(DateTime), columnName);
         }
 
         /// <summary>
@@ -862,7 +868,7 @@ namespace A5Soft.DAL.Core
         public bool? GetBooleanNullable(string columnName)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertBool(out bool result)) return result;
             throw new ConversionException(value, typeof(bool), columnName);
         }
@@ -877,7 +883,7 @@ namespace A5Soft.DAL.Core
         public byte? GetByteNullable(string columnName)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertByte(out byte result)) return result;
             throw new ConversionException(value, typeof(byte), columnName);
         }
@@ -892,7 +898,7 @@ namespace A5Soft.DAL.Core
         public sbyte? GetSByteNullable(string columnName)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertSByte(out sbyte result)) return result;
             throw new ConversionException(value, typeof(sbyte), columnName);
         }
@@ -907,7 +913,7 @@ namespace A5Soft.DAL.Core
         public char? GetCharNullable(string columnName)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertChar(out char result)) return result;
             throw new ConversionException(value, typeof(char), columnName);
         }
@@ -922,7 +928,7 @@ namespace A5Soft.DAL.Core
         public Guid? GetGuidNullable(string columnName)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertGuid(out Guid result)) return result;
             throw new ConversionException(value, typeof(Guid), columnName);
         }
@@ -937,7 +943,7 @@ namespace A5Soft.DAL.Core
         public short? GetInt16Nullable(string columnName)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertInt16(out short result)) return result;
             throw new ConversionException(value, typeof(short), columnName);
         }
@@ -952,7 +958,7 @@ namespace A5Soft.DAL.Core
         public int? GetInt32Nullable(string columnName)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertInt32(out int result)) return result;
             throw new ConversionException(value, typeof(int), columnName);
         }
@@ -967,7 +973,7 @@ namespace A5Soft.DAL.Core
         public long? GetInt64Nullable(string columnName)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertInt64(out long result)) return result;
             throw new ConversionException(value, typeof(long), columnName);
         }
@@ -982,7 +988,7 @@ namespace A5Soft.DAL.Core
         public float? GetFloatNullable(string columnName)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertFloat(out float result)) return result;
             throw new ConversionException(value, typeof(float), columnName);
         }
@@ -997,7 +1003,7 @@ namespace A5Soft.DAL.Core
         public double? GetDoubleNullable(string columnName)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertDouble(out double result)) return result;
             throw new ConversionException(value, typeof(double), columnName);
         }
@@ -1012,7 +1018,7 @@ namespace A5Soft.DAL.Core
         public decimal? GetDecimalNullable(string columnName)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertDecimal(out decimal result)) return result;
             throw new ConversionException(value, typeof(decimal), columnName);
         }
@@ -1031,9 +1037,9 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(columnName, false);
 
-            if (value.IsNull()) return null;
+            if (null == value) return null;
 
-            if (DateTimeFormats.IsNull() || DateTimeFormats.Count < 1)
+            if (null == DateTimeFormats || DateTimeFormats.Count < 1)
             {
                 if (value.TryConvertDateTime(out DateTime result)) return result;
             }
@@ -1058,7 +1064,7 @@ namespace A5Soft.DAL.Core
                 Properties.Resources.TypeConverters_ValueIsNotEnumeration, typeof(T).FullName));
 
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull()) return null;
+            if (null == value) return null;
             if (value.TryConvertEnum(out T result)) return result;
             throw new ConversionException(value, typeof(T), columnName);
         }
@@ -1083,7 +1089,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetBoolean(int i, out bool result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1113,7 +1119,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetByte(int i, out byte result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1143,7 +1149,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetSByte(int i, out sbyte result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1173,7 +1179,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetChar(int i, out char result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1203,7 +1209,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetGuid(int i, out Guid result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1233,7 +1239,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetInt16(int i, out short result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1263,7 +1269,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetInt32(int i, out int result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1293,7 +1299,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetInt64(int i, out Int64 result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1323,7 +1329,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetFloat(int i, out float result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1353,7 +1359,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetDouble(int i, out double result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1383,7 +1389,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetDecimal(int i, out decimal result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1416,13 +1422,13 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(i, false);
 
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
             }
 
-            if (DateTimeFormats.IsNull() || DateTimeFormats.Count < 1)
+            if (null == DateTimeFormats || DateTimeFormats.Count < 1)
             {
                 if (value.TryConvertDateTime(out result)) return true;
             }
@@ -1452,7 +1458,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetByteArray(int i, out byte[] result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = null;
                 return false;
@@ -1487,7 +1493,7 @@ namespace A5Soft.DAL.Core
                 Properties.Resources.TypeConverters_ValueIsNotEnumeration, typeof(T).FullName));
 
             var value = GetValueForCast(i, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1521,7 +1527,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetBoolean(string columnName, out bool result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1551,7 +1557,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetByte(string columnName, out byte result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1581,7 +1587,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetSByte(string columnName, out sbyte result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1611,7 +1617,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetChar(string columnName, out char result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1641,7 +1647,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetGuid(string columnName, out Guid result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1671,7 +1677,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetInt16(string columnName, out short result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1701,7 +1707,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetInt32(string columnName, out int result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1731,7 +1737,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetInt64(string columnName, out Int64 result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1761,7 +1767,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetFloat(string columnName, out float result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1791,7 +1797,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetDouble(string columnName, out double result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1821,7 +1827,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetDecimal(string columnName, out decimal result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -1854,13 +1860,13 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(columnName, false);
 
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
             }
 
-            if (DateTimeFormats.IsNull() || DateTimeFormats.Count < 1)
+            if (null == DateTimeFormats || DateTimeFormats.Count < 1)
             {
                 if (value.TryConvertDateTime(out result)) return true;
             }
@@ -1891,7 +1897,7 @@ namespace A5Soft.DAL.Core
         public bool TryGetByteArray(string columnName, out byte[] result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = null;
                 return false;
@@ -1926,7 +1932,7 @@ namespace A5Soft.DAL.Core
                 Properties.Resources.TypeConverters_ValueIsNotEnumeration, typeof(T).FullName));
 
             var value = GetValueForCast(columnName, false);
-            if (value.IsNull())
+            if (null == value)
             {
                 result = default;
                 return false;
@@ -2501,7 +2507,8 @@ namespace A5Soft.DAL.Core
             var result = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < _reader.FieldCount; i++)
             {
-                result.Add(_reader.GetName(i), i);
+                // e.g. SELECT * of a join; the first column wins, the same as in LightDataTable
+                result.TryAdd(_reader.GetName(i), i);
             }
 
             _fieldDictionary = result;
@@ -2509,7 +2516,7 @@ namespace A5Soft.DAL.Core
 
         private void EnsureIndexIsValid(int i)
         {
-            if (i < 0 || (i + 1) > _fieldDictionary.Count)
+            if (i < 0 || (i + 1) > _reader.FieldCount)
                 throw new IndexOutOfRangeException(string.Format(Properties.Resources.IndexValueOutOfRange, i.ToString()));
         }
 
@@ -2520,7 +2527,7 @@ namespace A5Soft.DAL.Core
 
             var result = _reader.GetValue(i);
 
-            if (throwOnNull && result.IsNull()) throw new ArgumentNullException(
+            if (throwOnNull && null == result) throw new ArgumentNullException(
                 $"Failed to cast type on null value for field {GetName(i)} (index = {i})");
 
             return result;
@@ -2532,7 +2539,7 @@ namespace A5Soft.DAL.Core
 
             var result = _reader.GetValue(i);
 
-            if (throwOnNull && result.IsNull()) throw new ArgumentNullException(
+            if (throwOnNull && null == result) throw new ArgumentNullException(
                 $"Failed to cast type on null value for field {columnName} (index = {i})");
 
             return result;

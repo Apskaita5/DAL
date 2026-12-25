@@ -70,7 +70,7 @@ namespace A5Soft.DAL.Core
         /// <param name="dataTable">A LightDataTable that the collection belongs to.</param>
         internal LightDataRowCollection(LightDataTable dataTable)
         {
-            if (dataTable.IsNull()) throw new ArgumentNullException(nameof(dataTable));
+            if (null == dataTable) throw new ArgumentNullException(nameof(dataTable));
 
             _dataTable = dataTable;
             _list = new List<LightDataRow>();
@@ -101,7 +101,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="ArgumentException">The row was created for different table.</exception>
         public void Add(LightDataRow row)
         {
-            if (row.IsNull()) throw new ArgumentNullException(nameof(row));
+            if (null == row) throw new ArgumentNullException(nameof(row));
             if (!Object.ReferenceEquals(_dataTable, row.Table))
                 throw new ArgumentException(Properties.Resources.LightDataRowCollection_RowBelongsToOtherTable);
 
@@ -178,18 +178,18 @@ namespace A5Soft.DAL.Core
         /// <exception cref="ArgumentNullException">A parameter row is null.</exception>
         public bool Contains(LightDataRow row)
         {
-            if (row.IsNull()) throw new ArgumentNullException(nameof(row));
+            if (null == row) throw new ArgumentNullException(nameof(row));
             return _list.Any(r => Object.ReferenceEquals(row, r));
         }
 
         /// <summary>
-        /// Not implemented.
+        /// Copies the rows to an array, starting at the specified index of the array.
         /// </summary>
         /// <param name="array">An array of LightDataRow objects to copy the collection into.</param>
         /// <param name="arrayIndex">The index to start from.</param>
         public void CopyTo(LightDataRow[] array, int arrayIndex)
         {
-            throw new NotImplementedException();
+            _list.CopyTo(array, arrayIndex);
         }
 
         /// <summary>
@@ -201,7 +201,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="ArgumentNullException">A parameter row is not specified.</exception>
         public bool Remove(LightDataRow row)
         {
-            if (row.IsNull()) throw new ArgumentNullException(nameof(row));
+            if (null == row) throw new ArgumentNullException(nameof(row));
 
             return _list.Remove(row);
         }
