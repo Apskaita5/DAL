@@ -30,7 +30,7 @@ namespace A5Soft.DAL.Core.MicroOrm
         /// If no scope is assigned the field value is updated for every scope.
         /// If multiple scope combinations are used, the enum should be defined as [Flags].
         /// in that case: (a) a field should only be assigned to a single scope;
-        /// (b) a bitwise check is used: (fieldScope & requestedScope) != 0;
+        /// (b) a bitwise check is used: (fieldScope &amp; requestedScope) != 0;
         /// (c) <see cref="OrmIdentityMapBase{T}.ScopeIsFlag"/> should be set to true.</param>
         public ChildListMap(string propName, Func<TParent, List<TChild>> valueGetter,
             Action<TParent, List<TChild>> valueSetter, Func<TChild, bool> isNewGetter,
@@ -66,7 +66,7 @@ namespace A5Soft.DAL.Core.MicroOrm
         /// If no scope is assigned the field value is updated for every scope.
         /// If multiple scope combinations are used, the enum should be defined as [Flags].
         /// in that case: (a) a field should only be assigned to a single scope;
-        /// (b) a bitwise check is used: (fieldScope & requestedScope) != 0;
+        /// (b) a bitwise check is used: (fieldScope &amp; requestedScope) != 0;
         /// (c) <see cref="OrmIdentityMapBase{T}.ScopeIsFlag"/> should be set to true.
         /// </summary>
         public int? UpdateScope { get; }
@@ -98,11 +98,12 @@ namespace A5Soft.DAL.Core.MicroOrm
         {
             if (null == service) throw new ArgumentNullException(nameof(service));
             if (null == instance) throw new ArgumentNullException(nameof(instance));
-            if (null == parentId) throw new ArgumentNullException(nameof(parentId));
+            if (parentId.IsNullOrDbNull()) throw new ArgumentNullException(nameof(parentId));
 
             if (!PersistenceType.HasFlag(FieldPersistenceType.Read)) return;
 
-            var child = await service.FetchChildEntitiesAsync<TChild>(parentId, ct);
+            var child = await service.FetchChildEntitiesAsync<TChild>(parentId, ct)
+                .ConfigureAwait(false);
 
             ValueSetter(instance, child ?? new List<TChild>());
         }
@@ -113,7 +114,7 @@ namespace A5Soft.DAL.Core.MicroOrm
         {
             if (null == service) throw new ArgumentNullException(nameof(service));
             if (null == instance) throw new ArgumentNullException(nameof(instance));
-            if (null == parentId) throw new ArgumentNullException(nameof(parentId));
+            if (parentId.IsNullOrDbNull()) throw new ArgumentNullException(nameof(parentId));
 
             // neither new nor changed children are saved outside the scope;
             // the scope is null (i.e. includes everything) when the parent is inserted
@@ -128,9 +129,11 @@ namespace A5Soft.DAL.Core.MicroOrm
                 var isNew = IsNewGetter(child);
                 var isDirty = IsDirtyGetter(child);
                 if (isNew && PersistenceType.HasFlag(FieldPersistenceType.Insert))
-                    await service.ExecuteInsertChildAsync(child, parentId, userId);
+                    await service.ExecuteInsertChildAsync(child, parentId, userId)
+                        .ConfigureAwait(false);
                 else if (!isNew && isDirty && PersistenceType.HasFlag(FieldPersistenceType.Update))
-                    await service.ExecuteUpdateAsync(child, userId, scope);
+                    await service.ExecuteUpdateAsync(child, userId, scope)
+                        .ConfigureAwait(false);
             }
         }
     }

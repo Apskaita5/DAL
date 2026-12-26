@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Reflection;
 
 namespace A5Soft.DAL.Core.MicroOrm.Core
@@ -14,6 +15,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
     {
         // the search is only done once per type
         private static readonly MethodInfo _method = FindMethod();
+        private static Func<TRecord, int, TValue> _delegate;
 
 
         /// <summary>
@@ -23,6 +25,22 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         public static MethodInfo Method => _method ?? throw new InvalidOperationException(
             $"No {typeof(TRecord).Name} converter method found for type {typeof(TValue).FullName}");
 
+        /// <summary>
+        /// Gets the method that reads a column value as a delegate.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">The type is not supported.</exception>
+        public static Func<TRecord, int, TValue> Delegate => _delegate ?? (_delegate = CreateDelegate());
+
+
+        private static Func<TRecord, int, TValue> CreateDelegate()
+        {
+            // MethodInfo.CreateDelegate does not support generic methods of an interface, i.e. GetEnum
+            var record = Expression.Parameter(typeof(TRecord));
+            var index = Expression.Parameter(typeof(int));
+
+            return Expression.Lambda<Func<TRecord, int, TValue>>(
+                Expression.Call(record, Method, index), record, index).Compile();
+        }
 
         private static MethodInfo FindMethod()
         {

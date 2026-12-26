@@ -62,7 +62,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// If no scope is assigned the field value is updated for every scope.
         /// If multiple scope combinations are used, the enum should be defined as [Flags].
         /// in that case: (a) a field should only be assigned to a single scope;
-        /// (b) a bitwise check is used: (fieldScope & requestedScope) != 0;
+        /// (b) a bitwise check is used: (fieldScope &amp; requestedScope) != 0;
         /// (c) <see cref="OrmIdentityMapBase{T}.ScopeIsFlag"/> should be set to true.
         /// </summary>
         public int? UpdateScope { get; }

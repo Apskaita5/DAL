@@ -26,5 +26,8 @@ namespace A5Soft.DAL.Core.TypeConverters
                 actualValue?.ToString() ?? "[null]", fieldName))
         { }
 
+        public ConversionException(string message)
+            : base(message)
+        { }
     }
 }

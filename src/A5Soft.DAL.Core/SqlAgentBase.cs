@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using A5Soft.DAL.Core.DbSchema;
@@ -52,7 +54,7 @@ namespace A5Soft.DAL.Core
 
 
         /// <inheritdoc cref="ISqlAgent.QueryTimeOut"/>
-        public int QueryTimeOut { get; set; } = 10000;
+        public virtual int QueryTimeOut { get; set; } = 10000;
 
         /// <inheritdoc cref="ISqlAgent.UseTransactionPerInstance"/>
         public bool UseTransactionPerInstance { get; set; } = false;
@@ -176,8 +178,9 @@ namespace A5Soft.DAL.Core
         {
             if (null == method) throw new ArgumentNullException(nameof(method));
 
-            // no ConfigureAwait(false), because the method is invoked within the same context
-            var transaction = await CaptureOrInitTransaction(cancellationToken);
+            // true, because the method should run in the context of the caller, e.g. on the UI thread
+            var transaction = await CaptureOrInitTransaction(cancellationToken)
+                .ConfigureAwait(true);
 
             // joined a transaction in progress, it is committed by its owner
             if (null == transaction) return await method()
@@ -316,9 +319,32 @@ namespace A5Soft.DAL.Core
         /// <exception cref="InvalidOperationException">SQL query token is unknown.</exception>
         protected string GetSqlQuery(string token)
         {
+            if (token.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(token));
             if (null == _sqlDictionary)
                 throw new InvalidOperationException(Properties.Resources.SqlDictionaryNotConfiguredException);
             return _sqlDictionary.GetSqlQuery(token, this);
+        }
+
+        /// <summary>
+        /// Replaces the names of the parameters that are marked as <see cref="SqlParam.ReplaceInQuery"/> by their values.
+        /// </summary>
+        /// <param name="sqlQuery">an SQL query to replace the names in</param>
+        /// <param name="parameters">all the parameters of the query (if any)</param>
+        protected string ReplaceInQuery(string sqlQuery, SqlParam[] parameters)
+        {
+            if (true != parameters?.Any(p => p.ReplaceInQuery)) return sqlQuery;
+
+            var values = new Dictionary<string, string>();
+            foreach (var p in parameters)
+            {
+                // the other parameters are not changed, but could contain a name of the replaced one, e.g. P10 and P1
+                var name = p.Name.Trim();
+                values.TryAdd(name, p.ReplaceInQuery ? p.GetQueryText(this) : name);
+            }
+
+            // longer names first; a single pass, because a value could contain a name of another parameter
+            var names = values.Keys.OrderByDescending(n => n.Length).Select(Regex.Escape);
+            return Regex.Replace(sqlQuery, string.Join("|", names), match => values[match.Value]);
         }
 
         #region IDisposable Support

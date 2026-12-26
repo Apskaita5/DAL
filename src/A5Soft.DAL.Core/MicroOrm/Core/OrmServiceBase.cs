@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -56,11 +57,12 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <inheritdoc cref="IOrmService.FetchEntityAsync{T}"/>
         public async Task<T> FetchEntityAsync<T>(object id, CancellationToken cancellationToken = default) where T : class
         {
-            if (null == id) throw new ArgumentNullException(nameof(id));
+            if (id.IsNullOrDbNull()) throw new ArgumentNullException(nameof(id));
 
             var map = GetOrCreateMap<T>();
 
-            var reader = await GetReaderAsync<T>(id, cancellationToken).ConfigureAwait(false);
+            var reader = await GetReaderAsync<T>(id, cancellationToken)
+                .ConfigureAwait(false);
 
             T result;
 
@@ -69,11 +71,12 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                 if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                     return null;
 
-                result = await map.LoadInstanceAsync(reader, _lookupResolver);
+                result = await map.LoadInstanceAsync(reader, _lookupResolver)
+                    .ConfigureAwait(false);
             }
             finally
             {
-                await reader.CloseAsync();
+                await reader.CloseAsync().ConfigureAwait(false);
             }
 
             await map.LoadChildren(result, this, cancellationToken).ConfigureAwait(false);
@@ -180,7 +183,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <inheritdoc cref="IOrmService.FetchTableAsync{T}"/>
         public Task<LightDataTable> FetchTableAsync<T>(object id, CancellationToken cancellationToken = default) where T : class
         {
-            if (null == id) throw new ArgumentNullException(nameof(id));
+            if (id.IsNullOrDbNull()) throw new ArgumentNullException(nameof(id));
 
             var map = GetOrCreateMap<T>();
 
@@ -211,7 +214,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <inheritdoc cref="IOrmService.GetReaderAsync{T}"/>
         public async Task<ILightDataReader> GetReaderAsync<T>(object id, CancellationToken cancellationToken = default) where T : class
         {
-            if (null == id) throw new ArgumentNullException(nameof(id));
+            if (id.IsNullOrDbNull()) throw new ArgumentNullException(nameof(id));
 
             var map = GetOrCreateMap<T>();
 
@@ -252,7 +255,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                 $"Entity {typeof(T).FullName} is not a child entity and cannot be fetched by a parent id.");
 
             SqlParam[] parameters = null;
-            if (null != parentId) parameters = new SqlParam[] { SqlParam.Create(map.ParentIdFieldName, parentId) };
+            if (!parentId.IsNullOrDbNull()) parameters = new SqlParam[] { SqlParam.Create(map.ParentIdFieldName, parentId) };
 
             if (!map.FetchByParentIdQueryToken.IsNullOrWhiteSpace())
             {
@@ -260,7 +263,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             }
 
             string query;
-            if (null == parentId)
+            if (parentId.IsNullOrDbNull())
             {
                 query = map.GetOrAddSelectByNullParentIdQuery(GetSelectByNullParentIdQuery);
             }
@@ -282,7 +285,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                 $"Entity {typeof(T).FullName} is not a child entity and cannot be fetched by a parent id.");
 
             SqlParam[] parameters = null;
-            if (null != parentId) parameters = new SqlParam[] { SqlParam.Create(map.ParentIdFieldName, parentId) };
+            if (!parentId.IsNullOrDbNull()) parameters = new SqlParam[] { SqlParam.Create(map.ParentIdFieldName, parentId) };
 
             if (!map.FetchByParentIdQueryToken.IsNullOrWhiteSpace())
             {
@@ -291,7 +294,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             }
 
             string query;
-            if (null == parentId)
+            if (parentId.IsNullOrDbNull())
             {
                 query = map.GetOrAddSelectByNullParentIdQuery(GetSelectByNullParentIdQuery);
             }
@@ -333,12 +336,12 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             }
         }
 
-        /// <inheritdoc cref="IOrmService.LoadObjectFieldsAsync{T}"/>
+        /// <inheritdoc cref="IOrmService.LoadObjectFieldsAsync{T}(T, object, CancellationToken)"/>
         public async Task LoadObjectFieldsAsync<T>(T instance, object id,
             CancellationToken cancellationToken = default) where T : class
         {
             if (null == instance) throw new ArgumentNullException(nameof(instance));
-            if (null == id) throw new ArgumentNullException(nameof(id));
+            if (id.IsNullOrDbNull()) throw new ArgumentNullException(nameof(id));
 
             var reader = await GetReaderAsync<T>(id, cancellationToken)
                 .ConfigureAwait(false);
@@ -349,15 +352,16 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                     throw new InvalidOperationException(
                         $"Entity of type {typeof(T).FullName} identified by {id} does not exist in database.");
 
-                await LoadObjectFieldsAsync(instance, reader);
+                await LoadObjectFieldsAsync(instance, reader)
+                    .ConfigureAwait(false);
             }
             finally
             {
-                await reader.CloseAsync();
+                await reader.CloseAsync().ConfigureAwait(false);
             }
         }
 
-        /// <inheritdoc cref="o:IOrmService.LoadObjectFields{T}"/>
+        /// <inheritdoc cref="IOrmService.LoadObjectFieldsAsync{T}(T, LightDataRow)"/>
         public async Task LoadObjectFieldsAsync<T>(T instance, LightDataRow databaseRow) where T : class
         {
             if (null == instance) throw new ArgumentNullException(nameof(instance));
@@ -365,10 +369,11 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             var map = GetOrCreateMap<T>();
 
-            await map.LoadValuesAsync(instance, databaseRow, _lookupResolver);
+            await map.LoadValuesAsync(instance, databaseRow, _lookupResolver)
+                .ConfigureAwait(false);
         }
 
-        /// <inheritdoc cref="o:IOrmService.LoadObjectFields{T}"/>
+        /// <inheritdoc cref="IOrmService.LoadObjectFieldsAsync{T}(T, ILightDataReader)"/>
         public async Task LoadObjectFieldsAsync<T>(T instance, ILightDataReader reader) where T : class
         {
             if (null == instance) throw new ArgumentNullException(nameof(instance));
@@ -376,7 +381,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             var map = GetOrCreateMap<T>();
 
-            await map.LoadValuesAsync(instance, reader, _lookupResolver);
+            await map.LoadValuesAsync(instance, reader, _lookupResolver)
+                .ConfigureAwait(false);
         }
 
         /// <summary>
@@ -384,28 +390,40 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// </summary>
         /// <typeparam name="T">a type of a business objects to get a select statement for</typeparam>
         /// <param name="map">a micro ORM map for a business object type</param>
-        protected abstract string GetSelectByParentIdQuery<T>(OrmEntityMap<T> map) where T : class;
+        protected virtual string GetSelectByParentIdQuery<T>(OrmEntityMap<T> map) where T : class
+        {
+            return $"{GetSelectFrom(map)} WHERE {GetEquality(map.ParentIdFieldName)}";
+        }
 
         /// <summary>
         /// Gets a (trivial) select by null parent id statement for business objects of type T using integrated micro ORM.
         /// </summary>
         /// <typeparam name="T">a type of a business objects to get a select statement for</typeparam>
         /// <param name="map">a micro ORM map for a business object type</param>
-        protected abstract string GetSelectByNullParentIdQuery<T>(OrmEntityMap<T> map) where T : class;
+        protected virtual string GetSelectByNullParentIdQuery<T>(OrmEntityMap<T> map) where T : class
+        {
+            return $"{GetSelectFrom(map)} WHERE {GetName(map.ParentIdFieldName)} IS NULL";
+        }
 
         /// <summary>
         /// Gets a (trivial) select by primary key statement for a business object of type T using integrated micro ORM.
         /// </summary>
         /// <typeparam name="T">a type of a business object to get a statement for</typeparam>
         /// <param name="map">a micro ORM map for a business object type</param>
-        protected abstract string GetSelectQuery<T>(OrmEntityMap<T> map) where T : class;
+        protected virtual string GetSelectQuery<T>(OrmEntityMap<T> map) where T : class
+        {
+            return $"{GetSelectFrom(map)} WHERE {GetEquality(map.PrimaryKeyFieldName)}";
+        }
 
         /// <summary>
         /// Gets a (trivial) select all (table) query for business objects of type T using integrated micro ORM.
         /// </summary>
         /// <typeparam name="T">a type of business objects to get a statement for</typeparam>
         /// <param name="map">a micro ORM map for a business object type</param>
-        protected abstract string GetSelectAllQuery<T>(OrmEntityMap<T> map) where T : class;
+        protected virtual string GetSelectAllQuery<T>(OrmEntityMap<T> map) where T : class
+        {
+            return GetSelectFrom(map);
+        }
 
         #endregion
 
@@ -428,11 +446,12 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                 if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                     throw new EntityContextNotFoundException(typeof(T), map.InitQueryToken, parameters);
 
-                return await map.InitInstanceAsync(reader, _lookupResolver);
+                return await map.InitInstanceAsync(reader, _lookupResolver)
+                    .ConfigureAwait(false);
             }
             finally
             {
-                await reader.CloseAsync();
+                await reader.CloseAsync().ConfigureAwait(false);
             }
         }
 
@@ -460,7 +479,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             return Agent.GetReaderAsync(map.InitQueryToken, parameters, cancellationToken);
         }
 
-        /// <inheritdoc cref="IOrmService.InitObjectFieldsAsync{T}"/>
+        /// <inheritdoc cref="IOrmService.InitObjectFieldsAsync{T}(T, SqlParam[], CancellationToken)"/>
         public async Task InitObjectFieldsAsync<T>(T instance, SqlParam[] parameters,
             CancellationToken cancellationToken = default) where T : class
         {
@@ -474,15 +493,16 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                 if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                     throw new EntityContextNotFoundException(typeof(T), map.InitQueryToken, parameters);
 
-                await InitObjectFieldsAsync(instance, reader);
+                await InitObjectFieldsAsync(instance, reader)
+                    .ConfigureAwait(false);
             }
             finally
             {
-                await reader.CloseAsync();
+                await reader.CloseAsync().ConfigureAwait(false);
             }
         }
 
-        /// <inheritdoc cref="o:IOrmService.InitObjectFields{T}"/>
+        /// <inheritdoc cref="IOrmService.InitObjectFieldsAsync{T}(T, LightDataRow)"/>
         public async Task InitObjectFieldsAsync<T>(T instance, LightDataRow databaseRow) where T : class
         {
             if (null == instance) throw new ArgumentNullException(nameof(instance));
@@ -490,10 +510,11 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             var map = GetOrCreateMap<T>();
 
-            await map.InitValuesAsync(instance, databaseRow, _lookupResolver);
+            await map.InitValuesAsync(instance, databaseRow, _lookupResolver)
+                .ConfigureAwait(false);
         }
 
-        /// <inheritdoc cref="o:IOrmService.InitObjectFields{T}"/>
+        /// <inheritdoc cref="IOrmService.InitObjectFieldsAsync{T}(T, ILightDataReader)"/>
         public async Task InitObjectFieldsAsync<T>(T instance, ILightDataReader reader) where T : class
         {
             if (null == instance) throw new ArgumentNullException(nameof(instance));
@@ -501,7 +522,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             var map = GetOrCreateMap<T>();
 
-            await map.InitValuesAsync(instance, reader, _lookupResolver);
+            await map.InitValuesAsync(instance, reader, _lookupResolver)
+                .ConfigureAwait(false);
         }
 
         #endregion
@@ -522,14 +544,16 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             {
                 await Agent.ExecuteInTransactionAsync(async () =>
                 {
-                    await DoInsertAsync(map, instance, extraParameters);
+                    await DoInsertAsync(map, instance, extraParameters)
+                        .ConfigureAwait(false);
                     await map.SaveChildrenAsync(instance, userId, null, this)
                     .ConfigureAwait(false);
-                });
+                }).ConfigureAwait(false);
             }
             else
             {
-                await DoInsertAsync(map, instance, extraParameters);
+                await DoInsertAsync(map, instance, extraParameters)
+                    .ConfigureAwait(false);
             }
         }
 
@@ -562,7 +586,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         public async Task ExecuteInsertChildAsync<T>(T instance, object parentId, string userId = null) where T : class
         {
             if (null == instance) throw new ArgumentNullException(nameof(instance));
-            if (null == parentId) throw new ArgumentNullException(nameof(parentId));
+            if (parentId.IsNullOrDbNull()) throw new ArgumentNullException(nameof(parentId));
 
             var map = GetOrCreateMap<T>();
 
@@ -583,7 +607,15 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// fields are not reflected as properties, e.g. operation type, parent id etc.;
         /// this kind of fields shall be insert only; name of a parameter for such a field shall
         /// match database field name</param>
-        protected abstract string GetInsertStatement<T>(OrmEntityMap<T> map, SqlParam[] extraParams) where T : class;
+        protected virtual string GetInsertStatement<T>(OrmEntityMap<T> map, SqlParam[] extraParams) where T : class
+        {
+            var names = map.GetFieldsForInsert()
+                .Concat((extraParams ?? Array.Empty<SqlParam>()).Select(p => p.Name.Trim()))
+                .ToArray();
+
+            return $"INSERT INTO {GetName(map.TableName)}({string.Join(", ", names.Select(GetName))})"
+                + $" VALUES({string.Join(", ", names.Select(GetParameter))})";
+        }
 
         #endregion
 
@@ -602,17 +634,19 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             {
                 return await Agent.FetchInTransactionAsync(async () =>
                 {
-                    var result = await DoUpdateAsync(map, instance, scope);
+                    var result = await DoUpdateAsync(map, instance, scope)
+                    .ConfigureAwait(false);
 
                     await map.SaveChildrenAsync(instance, userId, scope, this)
                         .ConfigureAwait(false);
 
                     return result;
-                });
+                }).ConfigureAwait(false);
             }
             else
             {
-                return await DoUpdateAsync(map, instance, scope);
+                return await DoUpdateAsync(map, instance, scope)
+                    .ConfigureAwait(false);
             }
         }
 
@@ -640,13 +674,19 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <param name="scope">a scope of the update operation; a business objects can define
         /// different update scopes (different collections of properties) as an ENUM
         /// which nicely converts into int.</param>
-        protected abstract string GetUpdateStatement<T>(OrmEntityMap<T> map, int? scope) where T : class;
+        protected virtual string GetUpdateStatement<T>(OrmEntityMap<T> map, int? scope) where T : class
+        {
+            var fields = string.Join(", ", map.GetFieldsForUpdate(scope).Select(GetEquality));
+
+            return $"UPDATE {GetName(map.TableName)} SET {fields}"
+                + $" WHERE {GetName(map.PrimaryKeyFieldName)}={GetParameter(map.PrimaryKeyUpdateWhereParamName)}";
+        }
 
         #endregion
 
         #region Delete Methods
 
-        /// <inheritdoc cref="IOrmService.ExecuteDeleteAsync{T}"/>
+        /// <inheritdoc cref="IOrmService.ExecuteDeleteAsync{T}(T, bool)"/>
         public async Task<int> ExecuteDeleteAsync<T>(T instance, bool skipIfNoPrimaryKey = false) where T : class
         {
             if (null == instance) throw new ArgumentNullException(nameof(instance));
@@ -665,10 +705,10 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             return result;
         }
 
-        /// <inheritdoc cref="o:IOrmService.ExecuteDeleteAsync{T}"/>
+        /// <inheritdoc cref="IOrmService.ExecuteDeleteAsync{T}(object)"/>
         public Task<int> ExecuteDeleteAsync<T>(object primaryKey) where T : class
         {
-            if (null == primaryKey) throw new ArgumentNullException(nameof(primaryKey));
+            if (primaryKey.IsNullOrDbNull()) throw new ArgumentNullException(nameof(primaryKey));
 
             var map = GetOrCreateMap<T>();
 
@@ -682,7 +722,40 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// </summary>
         /// <typeparam name="T">a type of a business object to get a delete statement for</typeparam>
         /// <param name="map">a micro ORM map for a business object type</param>
-        protected abstract string GetDeleteStatement<T>(OrmEntityMap<T> map) where T : class;
+        protected virtual string GetDeleteStatement<T>(OrmEntityMap<T> map) where T : class
+        {
+            return $"DELETE FROM {GetName(map.TableName)} WHERE {GetEquality(map.PrimaryKeyFieldName)}";
+        }
+
+        #endregion
+
+        #region Parts Of The Statements
+
+        /// <summary>
+        /// Gets a name of a table or a field as it is written in an SQL statement (override to quote it).
+        /// </summary>
+        protected virtual string GetName(string name) => name.ToConventional(Agent);
+
+        /// <summary>
+        /// Gets a column alias, i.e. a name of a property (override to quote it).
+        /// </summary>
+        protected virtual string GetAlias(string propName) => propName;
+
+        /// <summary>
+        /// Gets a parameter as it is written in an SQL statement.
+        /// </summary>
+        protected virtual string GetParameter(string name)
+            => ((Agent as AdoNetAgentBase)?.ParameterPrefix ?? "@") + name;
+
+        private string GetEquality(string name) => $"{GetName(name)}={GetParameter(name)}";
+
+        private string GetSelectFrom<T>(OrmEntityMap<T> map) where T : class
+        {
+            var fields = map.GetFieldsForSelect()
+                .Select(f => $"{GetName(f.DbFieldName)} AS {GetAlias(f.PropName)}");
+
+            return $"SELECT {string.Join(", ", fields)} FROM {GetName(map.TableName)}";
+        }
 
         #endregion
 

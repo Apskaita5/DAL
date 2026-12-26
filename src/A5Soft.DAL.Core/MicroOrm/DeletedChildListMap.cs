@@ -27,7 +27,7 @@ namespace A5Soft.DAL.Core.MicroOrm
         /// If no scope is assigned the field value is updated for every scope.
         /// If multiple scope combinations are used, the enum should be defined as [Flags].
         /// in that case: (a) a field should only be assigned to a single scope;
-        /// (b) a bitwise check is used: (fieldScope & requestedScope) != 0;
+        /// (b) a bitwise check is used: (fieldScope &amp; requestedScope) != 0;
         /// (c) <see cref="OrmIdentityMapBase{T}.ScopeIsFlag"/> should be set to true.</param>
         public DeletedChildListMap(string propName, Func<TParent, List<TChild>> valueGetter,
             int? updateScope = null)
@@ -45,14 +45,14 @@ namespace A5Soft.DAL.Core.MicroOrm
         /// a name of the the property that the deleted child list is managed by
         /// </summary>
         public string PropName { get; }
-        
+
         /// <summary>
         /// an update scope that updates the property value (child entity) in database
         /// Update scopes are application defined enums that convert nicely to int, e.g. Financial, Depreciation etc.
         /// If no scope is assigned the field value is updated for every scope.
         /// If multiple scope combinations are used, the enum should be defined as [Flags].
         /// in that case: (a) a field should only be assigned to a single scope;
-        /// (b) a bitwise check is used: (fieldScope & requestedScope) != 0;
+        /// (b) a bitwise check is used: (fieldScope &amp; requestedScope) != 0;
         /// (c) <see cref="OrmIdentityMapBase{T}.ScopeIsFlag"/> should be set to true.
         /// </summary>
         public int? UpdateScope { get; }
@@ -85,7 +85,8 @@ namespace A5Soft.DAL.Core.MicroOrm
 
             foreach (var child in childList)
             {
-                _ = await service.ExecuteDeleteAsync(child, true);
+                _ = await service.ExecuteDeleteAsync(child, true)
+                    .ConfigureAwait(false);
             }
 
             childList.Clear();

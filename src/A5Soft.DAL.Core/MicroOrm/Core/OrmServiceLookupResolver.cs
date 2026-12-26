@@ -26,7 +26,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             if (!id.HasValue) return null;
 
-            return await _resolver.FetchLookupAsync<TLookup>(_service, id.Value, ct);
+            return await _resolver.FetchLookupAsync<TLookup>(_service, id.Value, ct)
+                .ConfigureAwait(false);
         }
 
         public async Task<TLookup> FetchLookupAsync<TLookup>(ulong? id, CancellationToken ct = default)
@@ -36,7 +37,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             if (!id.HasValue) return null;
 
-            return await _resolver.FetchLookupAsync<TLookup>(_service, id.Value, ct);
+            return await _resolver.FetchLookupAsync<TLookup>(_service, id.Value, ct)
+                .ConfigureAwait(false);
         }
 
         public async Task<TLookup> FetchLookupAsync<TLookup>(Guid? id, CancellationToken ct = default)
@@ -46,7 +48,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             if (!id.HasValue) return null;
 
-            return await _resolver.FetchLookupAsync<TLookup>(_service, id.Value, ct);
+            return await _resolver.FetchLookupAsync<TLookup>(_service, id.Value, ct)
+                .ConfigureAwait(false);
         }
 
         public async Task<TLookup> FetchLookupAsync<TLookup>(string id, CancellationToken ct = default)
@@ -56,7 +59,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             if (string.IsNullOrWhiteSpace(id)) return null;
 
-            return await _resolver.FetchLookupAsync<TLookup>(_service, id, ct);
+            return await _resolver.FetchLookupAsync<TLookup>(_service, id, ct)
+                .ConfigureAwait(false);
         }
     }
 }

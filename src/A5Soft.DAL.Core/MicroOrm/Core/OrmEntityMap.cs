@@ -480,7 +480,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         public async Task<T> LoadInstanceAsync(LightDataRow row, OrmServiceLookupResolver lookupResolver)
         {
             var result = _identity.CreateInstance();
-            await LoadValuesAsync(result, row, lookupResolver);
+            await LoadValuesAsync(result, row, lookupResolver)
+                .ConfigureAwait(false);
             return result;
         }
 
@@ -495,7 +496,9 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             if (!_identity.PrimaryKeyPropName.IsNullOrWhiteSpace())
                 _identity.LoadPrimaryKeyValue(instance, row);
             foreach (var f in _readFields) f.LoadValue(instance, row);
-            foreach (var f in _readLookupFields) await f.SetValueAsync(instance, row, lookupResolver);
+            foreach (var f in _readLookupFields)
+                await f.SetValueAsync(instance, row, lookupResolver)
+                    .ConfigureAwait(false);
         }
 
         /// <summary>
@@ -504,7 +507,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         public async Task<T> LoadInstanceAsync(ILightDataReader reader, OrmServiceLookupResolver lookupResolver)
         {
             var result = _identity.CreateInstance();
-            await LoadValuesAsync(result, reader, lookupResolver);
+            await LoadValuesAsync(result, reader, lookupResolver)
+                .ConfigureAwait(false);
             return result;
         }
 
@@ -532,7 +536,9 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             if (!_identity.PrimaryKeyPropName.IsNullOrWhiteSpace())
                 _identity.LoadPrimaryKeyValue(instance, reader);
             for (int i = 0; i < _readFields.Length; i++) _readFields[i].LoadValue(instance, reader, columns[i]);
-            foreach (var f in _readLookupFields) await f.SetValueAsync(instance, reader, lookupResolver);
+            foreach (var f in _readLookupFields)
+                await f.SetValueAsync(instance, reader, lookupResolver)
+                    .ConfigureAwait(false);
         }
 
         /// <summary>
@@ -551,7 +557,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         public async Task<T> InitInstanceAsync(LightDataRow row, OrmServiceLookupResolver lookupResolver)
         {
             var result = _identity.CreateInstance();
-            await InitValuesAsync(result, row, lookupResolver);
+            await InitValuesAsync(result, row, lookupResolver)
+                .ConfigureAwait(false);
             return result;
         }
 
@@ -563,7 +570,9 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         public async Task InitValuesAsync(T instance, LightDataRow row, OrmServiceLookupResolver lookupResolver)
         {
             foreach (var f in _initFields) f.LoadValue(instance, row);
-            foreach (var f in _initLookupFields) await f.SetValueAsync(instance, row, lookupResolver);
+            foreach (var f in _initLookupFields)
+                await f.SetValueAsync(instance, row, lookupResolver)
+                    .ConfigureAwait(false);
         }
 
         /// <summary>
@@ -572,7 +581,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         public async Task<T> InitInstanceAsync(ILightDataReader reader, OrmServiceLookupResolver lookupResolver)
         {
             var result = _identity.CreateInstance();
-            await InitValuesAsync(result, reader, lookupResolver);
+            await InitValuesAsync(result, reader, lookupResolver)
+                .ConfigureAwait(false);
             return result;
         }
 
@@ -585,7 +595,9 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         public async Task InitValuesAsync(T instance, ILightDataReader reader, OrmServiceLookupResolver lookupResolver)
         {
             foreach (var f in _initFields) f.LoadValue(instance, reader);
-            foreach (var f in _initLookupFields) await f.SetValueAsync(instance, reader, lookupResolver);
+            foreach (var f in _initLookupFields)
+                await f.SetValueAsync(instance, reader, lookupResolver)
+                    .ConfigureAwait(false);
         }
 
         // CHILD FIELDS
@@ -601,7 +613,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             var primaryKey = _identity.GetPrimaryKey(instance);
             foreach (var child in _children)
             {
-                await child.LoadChildAsync(instance, primaryKey, service, ct);
+                await child.LoadChildAsync(instance, primaryKey, service, ct)
+                    .ConfigureAwait(false);
             }
         }
 
@@ -620,7 +633,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             var primaryKey = _identity.GetPrimaryKey(instance);
             foreach (var child in _children)
             {
-                await child.SaveChildAsync(instance, primaryKey, userId, scope, _identity.ScopeIsFlag, service);
+                await child.SaveChildAsync(instance, primaryKey, userId, scope,
+                    _identity.ScopeIsFlag, service).ConfigureAwait(false);
             }
         }
 

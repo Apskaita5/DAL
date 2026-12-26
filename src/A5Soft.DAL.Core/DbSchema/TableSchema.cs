@@ -162,7 +162,7 @@ namespace A5Soft.DAL.Core.DbSchema
                 {
                     foreach (var tbl in fullList)
                     {
-                        if (tbl._name.Trim().ToLower() == col.RefTable.Trim().ToLower())
+                        if (tbl._name.Trim().ToLowerInvariant() == col.RefTable.Trim().ToLowerInvariant())
                         {
                             result.AddRange(tbl.GetListOrderedByForeignKey(fullList));
                             break;

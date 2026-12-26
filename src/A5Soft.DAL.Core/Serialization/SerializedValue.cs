@@ -48,7 +48,7 @@ namespace A5Soft.DAL.Core.Serialization
         /// </summary>
         public static string Write(object value)
         {
-            if (null == value) return null;
+            if (value.IsNullOrDbNull()) return null;
 
             switch (value)
             {

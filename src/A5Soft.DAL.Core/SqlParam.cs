@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Globalization;
 
 namespace A5Soft.DAL.Core
 {
@@ -8,13 +9,14 @@ namespace A5Soft.DAL.Core
     [Serializable]
     public sealed class SqlParam
     {
- 
+        private const string DateTimeFormat = "yyyy-MM-dd HH:mm:ss.FFFFFF";
+
         /// <summary>
         /// Gets the parameter name. 
         /// The name should be set without SQL implementation specific prefix.
         /// </summary>
         public string Name { get; }
-    
+
         /// <summary>
         /// Gets the parameter value. If the value is set to null, <see cref="ValueType">ValueType</see> property should also be set.
         /// </summary>
@@ -30,8 +32,8 @@ namespace A5Soft.DAL.Core
         /// instead of using built in SQL parameter functionality.
         /// </summary>
         public bool ReplaceInQuery { get; }
-            
-        
+
+
         private SqlParam(string name, object value, Type valueType, bool replaceInQuery)
         {
             if (name.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(name));
@@ -41,7 +43,6 @@ namespace A5Soft.DAL.Core
             Value = value;
             ReplaceInQuery = replaceInQuery;
         }
-               
 
 
         /// <summary>
@@ -52,7 +53,7 @@ namespace A5Soft.DAL.Core
         {
             if (null == sqlAgent) throw new ArgumentNullException(nameof(sqlAgent));
 
-            if (null == Value) return null;
+            if (Value.IsNullOrDbNull()) return null;
 
             if (ValueType == typeof(bool) && sqlAgent.BooleanStoredAsTinyInt)
             {
@@ -66,6 +67,24 @@ namespace A5Soft.DAL.Core
             }
 
             return Value;
+        }
+
+        /// <summary>
+        /// Gets a parameter value as it is written into the query if <see cref="ReplaceInQuery"/> is set.
+        /// The value is the same as the value of a normal parameter; quotes (if needed) are a part of the query.
+        /// </summary>
+        /// <param name="sqlAgent">an SqlAgent that requests value and holds formatting preferences</param>
+        internal string GetQueryText(ISqlAgent sqlAgent)
+        {
+            switch (GetValue(sqlAgent))
+            {
+                case null: return "NULL";
+                case Enum enumVal: return enumVal.ToString("D");
+                case DateTime date: return date.ToString(DateTimeFormat, CultureInfo.InvariantCulture);
+                case DateTimeOffset date: return date.UtcDateTime.ToString(DateTimeFormat, CultureInfo.InvariantCulture);
+                case byte[] bytes: return $"X'{BitConverter.ToString(bytes).Replace("-", string.Empty)}'";
+                case object value: return Convert.ToString(value, CultureInfo.InvariantCulture);
+            }
         }
 
         public override string ToString()
@@ -85,154 +104,21 @@ namespace A5Soft.DAL.Core
         /// <returns>a new SQL query parameter</returns>
         public static SqlParam Create<T>(string name, T value, bool replaceInQuery = false)
         {
-            var originalType = typeof(T);
-            if (originalType == typeof(object) && !object.ReferenceEquals(value, null))
-                originalType = value.GetType();
-            return new SqlParam(name, ResolveValue(value), ResolveType(originalType), replaceInQuery);
-        }
+            var type = typeof(T);
+            if (type == typeof(object) && !ReferenceEquals(value, null)) type = value.GetType();
 
-
-        /// <summary>
-        /// Handles nullable types.
-        /// </summary>
-        private static Type ResolveType(Type originalType)
-        {
-            if (originalType == typeof(byte?))
-            {
-                return typeof(byte);
-            }
-            else if (originalType == typeof(sbyte?))
-            {
-                return typeof(sbyte?);
-            }
-            else if (originalType == typeof(short?))
-            {
-                return typeof(short);
-            }
-            else if (originalType == typeof(ushort?))
-            {
-                return typeof(ushort);
-            }
-            else if (originalType == typeof(int?))
-            {
-                return typeof(int);
-            }
-            else if (originalType == typeof(uint?))
-            {
-                return typeof(uint);
-            }
-            else if (originalType == typeof(long?))
-            {
-                return typeof(long);
-            }
-            else if (originalType == typeof(ulong?))
-            {
-                return typeof(ulong);
-            }
-            else if (originalType == typeof(char?))
-            {
-                return typeof(char);
-            }
-            else if (originalType == typeof(DateTime?))
-            {
-                return typeof(DateTime);
-            }
-            else if (originalType == typeof(bool?))
-            {
-                return typeof(bool);
-            }
-            else if (originalType == typeof(double?))
-            {
-                return typeof(double);
-            }
-            else if (originalType == typeof(float?))
-            {
-                return typeof(float);
-            }
-            else if (originalType == typeof(decimal?))
-            {
-                return typeof(decimal);
-            }
-            else if (originalType == typeof(Guid?))
-            {
-                return typeof(Guid);
-            }
-
-            return originalType;
+            return new SqlParam(name, value.IsNullOrDbNull() ? null : (object)value,
+                Nullable.GetUnderlyingType(type) ?? type, replaceInQuery);
         }
 
         /// <summary>
-        /// Handles nullable types.
+        /// Creates a new SQL query parameter from a name and a value,
+        /// e.g. <c>new SqlParam[] { ("P1", invoice.Id), ("P2", null) }</c>.
         /// </summary>
-        private static object ResolveValue(object originalObject)
+        /// <param name="parameter">a name (without SQL implementation specific prefix) and a value of the parameter</param>
+        public static implicit operator SqlParam((string Name, object Value) parameter)
         {
-            if (null == originalObject) return null;
-
-            if (originalObject is byte byteVal)
-            {
-                return byteVal;
-            }
-            else if (originalObject is sbyte sbyteVal)
-            {
-                return sbyteVal;
-            }
-            else if (originalObject is short shortVal)
-            {
-                return shortVal;
-            }
-            else if (originalObject is ushort ushortVal)
-            {
-                return ushortVal;
-            }
-            else if (originalObject is int intVal)
-            {
-                return intVal;
-            }
-            else if (originalObject is uint uintVal)
-            {
-                return uintVal;
-            }
-            else if (originalObject is long longVal)
-            {
-                return longVal;
-            }
-            else if (originalObject is ulong ulongVal)
-            {
-                return ulongVal;
-            }
-            else if (originalObject is char charVal)
-            {
-                return charVal;
-            }
-            else if (originalObject is DateTime dateVal)
-            {
-                return dateVal;
-            }
-            else if (originalObject is bool boolVal)
-            {
-                return boolVal;
-            }
-            else if (originalObject is double doubleVal)
-            {
-                return doubleVal;
-            }
-            else if (originalObject is float floatVal)
-            {
-                return floatVal;
-            }
-            else if (originalObject is decimal decimalVal)
-            {
-                return decimalVal;
-            }
-            else if (originalObject is Guid guidVal)
-            {
-                return guidVal;
-            }
-            else
-            {
-                return originalObject;
-            }
+            return Create(parameter.Name, parameter.Value);
         }
-
     }
 }

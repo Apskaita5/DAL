@@ -16,7 +16,7 @@ namespace A5Soft.DAL.Core.MicroOrm
         {
             if (null == sqlAgent) throw new ArgumentNullException(nameof(sqlAgent));
             if (unformatedName.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(unformatedName));
-            if (sqlAgent.AllSchemaNamesLowerCased) return unformatedName.Trim().ToLower();
+            if (sqlAgent.AllSchemaNamesLowerCased) return unformatedName.Trim().ToLowerInvariant();
             return unformatedName.Trim();
         }
 

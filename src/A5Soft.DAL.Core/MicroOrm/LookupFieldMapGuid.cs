@@ -88,12 +88,14 @@ namespace A5Soft.DAL.Core.MicroOrm
 
         internal override async Task SetValueAsync(TEntity instance, LightDataRow row, OrmServiceLookupResolver resolver)
         {
-            ValueSetter(instance, await resolver.FetchLookupAsync<TLookup>(row.GetGuidNullable(PropName)));
+            ValueSetter(instance, await resolver.FetchLookupAsync<TLookup>(row.GetGuidNullable(PropName))
+                .ConfigureAwait(false));
         }
 
         internal override async Task SetValueAsync(TEntity instance, ILightDataReader reader, OrmServiceLookupResolver resolver)
         {
-            ValueSetter(instance, await resolver.FetchLookupAsync<TLookup>(reader.GetGuidNullable(PropName)));
+            ValueSetter(instance, await resolver.FetchLookupAsync<TLookup>(reader.GetGuidNullable(PropName))
+                .ConfigureAwait(false));
         }
     }
 }

@@ -39,7 +39,7 @@ namespace A5Soft.DAL.Core.MicroOrm
         /// <returns>a DB map for a readonly field</returns>
         public static OrmFieldMapBase<TClass> FieldMapFor<TClass, TProperty>(
             Expression<Func<TClass, TProperty>> propertyExpression, string dbFieldName,
-            FieldPersistenceType persistenceType, int? updateScope = null)
+            FieldPersistenceType persistenceType = FieldPersistenceType.CRUD, int? updateScope = null)
             where TClass : class
         {
             if (string.IsNullOrWhiteSpace(dbFieldName)) throw new ArgumentNullException(nameof(dbFieldName));
@@ -51,9 +51,10 @@ namespace A5Soft.DAL.Core.MicroOrm
         /// Gets a DB map for a readonly field.
         /// </summary>
         /// <typeparam name="TClass">a type of the business object that the field belongs to</typeparam>
-        /// <typeparam name="TProperty">a type of the underlying field value</typeparam>
+        /// <typeparam name="TProperty">a type of the property</typeparam>
+        /// <typeparam name="TDatabase">a type of the value in the database</typeparam>
         /// <param name="propertyExpression">property getter expression</param>
-        /// <param name="converter">converter for database <-> property value conversions</param>
+        /// <param name="converter">converter for database &lt;-&gt; property value conversions</param>
         /// <param name="dbFieldName">a name of the database field (if the value is not an aggregate query result)</param>
         /// <returns>a DB map for a readonly field</returns>
         public static OrmFieldMapBase<TClass> ReadonlyFieldMapFor<TClass, TProperty, TDatabase>(
@@ -69,9 +70,10 @@ namespace A5Soft.DAL.Core.MicroOrm
         /// Gets a DB map for a readonly field.
         /// </summary>
         /// <typeparam name="TClass">a type of the business object that the field belongs to</typeparam>
-        /// <typeparam name="TProperty">a type of the underlying field value</typeparam>
+        /// <typeparam name="TProperty">a type of the property</typeparam>
+        /// <typeparam name="TDatabase">a type of the value in the database</typeparam>
         /// <param name="propertyExpression">property getter expression</param>
-        /// <param name="converter">converter for database <-> property value conversions</param>
+        /// <param name="converter">converter for database &lt;-&gt; property value conversions</param>
         /// <param name="dbFieldName">a name of the database field</param>
         /// <param name="persistenceType">type of the field persistence</param>
         /// <param name="updateScope">an update scope that updates the property value in database.
@@ -81,7 +83,7 @@ namespace A5Soft.DAL.Core.MicroOrm
         public static OrmFieldMapBase<TClass> FieldMapFor<TClass, TProperty, TDatabase>(
             Expression<Func<TClass, TProperty>> propertyExpression,
             IDbValueConverter<TProperty, TDatabase> converter, string dbFieldName,
-            FieldPersistenceType persistenceType, int? updateScope = null)
+            FieldPersistenceType persistenceType = FieldPersistenceType.CRUD, int? updateScope = null)
             where TClass : class
         {
             if (string.IsNullOrWhiteSpace(dbFieldName)) throw new ArgumentNullException(nameof(dbFieldName));

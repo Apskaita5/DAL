@@ -10,7 +10,8 @@ namespace A5Soft.DAL.Core.MicroOrm
     /// using auto converters for primitive types and provided property value converter.
     /// </summary>
     /// <typeparam name="TClass">a type of the business object that the field belongs to</typeparam>
-    /// <typeparam name="TProperty">a type of the underlying field value</typeparam>
+    /// <typeparam name="TProperty">a type of the property</typeparam>
+    /// <typeparam name="TDatabase">a type of the value in the database</typeparam>
     public class FieldMapWithConverter<TClass, TProperty, TDatabase> : OrmFieldMapBase<TClass> where TClass : class
     {
         // resolved by the compiler, because both Convert methods look the same
@@ -29,7 +30,7 @@ namespace A5Soft.DAL.Core.MicroOrm
         /// Creates a new DB Map for a property.
         /// </summary>
         /// <param name="propertyExpression">property getter expression</param>
-        /// <param name="converter">a converter to use for the property value <-> database value conversions</param>
+        /// <param name="converter">a converter to use for the property value &lt;-&gt; database value conversions</param>
         /// <param name="dbFieldName">a name of the database field (if the value is not an aggregate query result)</param>
         /// <param name="persistenceType">type of the field persistence</param>
         /// <param name="updateScope">an update scope that updates the property value in database.

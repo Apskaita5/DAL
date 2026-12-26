@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -199,8 +200,57 @@ namespace A5Soft.DAL.Core.DbSchema
         /// <remarks>Required for <see cref="CloneDatabaseAsync">CloneDatabaseAsync</see> infrastructure.
         /// Basically iterates tables, selects data, creates an IDataReader for the table and passes it to the 
         /// <see cref="InsertTableDataAsync">InsertTableData</see> method of the target SqlAgent.</remarks>
-        protected abstract Task CopyData(Schema schema, SchemaManagerBase targetManager,
-            IProgress<CloneProgressArgs> progress, CancellationToken ct);
+        protected virtual async Task CopyData(Schema schema, SchemaManagerBase targetManager,
+            IProgress<CloneProgressArgs> progress, CancellationToken ct)
+        {
+            if (null == schema) throw new ArgumentNullException(nameof(schema));
+            if (null == targetManager) throw new ArgumentNullException(nameof(targetManager));
+
+            var agent = Agent as AdoNetAgentBase ?? throw new NotSupportedException(
+                $"{GetType().Name} should override CopyData, because its agent does not inherit AdoNetAgentBase.");
+
+            // referenced tables first, because not all the databases can switch off foreign keys
+            var tables = schema.GetTablesInCreateOrder();
+
+            var connection = await agent.OpenConnectionAsync(ct).ConfigureAwait(false);
+            try
+            {
+                progress?.Report(new CloneProgressArgs(CloneProgressArgs.Stage.FetchingRowCount, string.Empty, 0));
+
+                long totalRowCount = 0;
+                foreach (var table in tables)
+                {
+                    var count = await agent.FetchUsingConnectionAsync(connection,
+                        $"SELECT COUNT(*) FROM {table.Name.ToConventional(Agent)}", ct)
+                        .ConfigureAwait(false);
+                    totalRowCount += count.Rows[0].GetInt64(0);
+                    if (CloneCanceled(progress, ct)) return;
+                }
+
+                long currentRow = 0;
+                foreach (var table in tables)
+                {
+                    var fields = string.Join(", ", table.Fields.Select(f => f.Name.ToConventional(Agent)));
+                    var currentProgress = totalRowCount > 0 ? (int)(100 * currentRow / totalRowCount) : 0;
+
+                    using (var command = agent.CreateCommand(connection, null,
+                        $"SELECT {fields} FROM {table.Name.ToConventional(Agent)}", null))
+                    using (var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false))
+                    {
+                        currentRow = await CallInsertTableDataAsync(targetManager, table, reader, totalRowCount,
+                            currentRow, currentProgress, progress, ct)
+                            .ConfigureAwait(false);
+                    }
+
+                    if (currentRow < 0) return;
+                }
+            }
+            finally
+            {
+                await AdoNetAgentBase.CloseAsync(connection)
+                    .ConfigureAwait(false);
+            }
+        }
 
         /// <summary>
         /// Disables foreign key checks for the current transaction.
@@ -235,9 +285,44 @@ namespace A5Soft.DAL.Core.DbSchema
         /// <remarks>Required for <see cref="CloneDatabaseAsync">CloneDatabaseAsync</see> infrastructure.
         /// The insert is performed using a transaction that is already initiated by the 
         /// <see cref="CloneDatabaseAsync">CloneDatabaseAsync</see>.</remarks>
-        protected abstract Task<long> InsertTableDataAsync(TableSchema table, IDataReader reader,
+        protected virtual async Task<long> InsertTableDataAsync(TableSchema table, IDataReader reader,
             long totalRowCount, long currentRow, int currentProgress, IProgress<CloneProgressArgs> progress,
-            CancellationToken ct);
+            CancellationToken ct)
+        {
+            if (null == table) throw new ArgumentNullException(nameof(table));
+            if (null == reader) throw new ArgumentNullException(nameof(reader));
+
+            var prefix = (Agent as AdoNetAgentBase)?.ParameterPrefix ?? throw new NotSupportedException(
+                $"{GetType().Name} should override InsertTableDataAsync, because its agent does not inherit AdoNetAgentBase.");
+
+            var names = Enumerable.Range(0, table.Fields.Count)
+                .Select(GetParameterName)
+                .ToArray();
+            var statement = $"INSERT INTO {table.Name.ToConventional(Agent)}"
+                + $"({string.Join(", ", table.Fields.Select(f => f.Name.ToConventional(Agent)))})"
+                + $" VALUES({string.Join(", ", names.Select(n => prefix + n))})";
+
+            while (reader.Read())
+            {
+                var parameters = names.Select((n, i) => SqlParam.Create(n, reader.GetValue(i)))
+                    .ToArray();
+                await Agent.ExecuteCommandRawAsync(statement, parameters)
+                    .ConfigureAwait(false);
+
+                if (CloneCanceled(progress, ct)) return -1;
+
+                currentRow += 1;
+
+                var newProgress = totalRowCount > 0 ? (int)(100 * currentRow / totalRowCount) : 0;
+                if (newProgress > currentProgress)
+                {
+                    currentProgress = newProgress;
+                    progress?.Report(new CloneProgressArgs(CloneProgressArgs.Stage.CopyingData, table.Name, currentProgress));
+                }
+            }
+
+            return currentRow;
+        }
 
         private static readonly string[] ParamLetters = new string[]{"A", "B", "C", "D", "E",
             "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "Q", "P", "R", "S", "T", "U", "V", "Z", "W"};
@@ -255,20 +340,23 @@ namespace A5Soft.DAL.Core.DbSchema
 
             if (null == _paramDictionary)
             {
-                _paramDictionary = new List<string>();
+                // assigned when it is complete, because other threads could already be reading it
+                var names = new List<string>();
                 for (int i = 1; i <= 400; i++)
                 {
-                    _paramDictionary.Add(ParamLetters[(int)Math.Ceiling((i / 24.0) - 1)]
+                    names.Add(ParamLetters[(int)Math.Ceiling((i / 24.0) - 1)]
                         + ParamLetters[i - (int)(Math.Ceiling((i / 24.0) - 1) * 24 + 1)]);
                 }
-                _paramDictionary.Remove("AS");
-                _paramDictionary.Remove("BY");
-                _paramDictionary.Remove("IF");
-                _paramDictionary.Remove("IN");
-                _paramDictionary.Remove("IS");
-                _paramDictionary.Remove("ON");
-                _paramDictionary.Remove("OR");
-                _paramDictionary.Remove("TO");
+                names.Remove("AS");
+                names.Remove("BY");
+                names.Remove("IF");
+                names.Remove("IN");
+                names.Remove("IS");
+                names.Remove("ON");
+                names.Remove("OR");
+                names.Remove("TO");
+
+                _paramDictionary = names;
             }
 
             return _paramDictionary[index];

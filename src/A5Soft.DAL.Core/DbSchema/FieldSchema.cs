@@ -314,9 +314,9 @@ namespace A5Soft.DAL.Core.DbSchema
         public void SetSafeIndexName(string tableName)
         {
             if (_indexType == IndexType.ForeignKey || _indexType == IndexType.ForeignPrimary)
-                _indexName = $"{tableName.Trim().ToLower()}_{_name.Trim().ToLower()}_fk";
+                _indexName = $"{tableName.Trim().ToLowerInvariant()}_{_name.Trim().ToLowerInvariant()}_fk";
             if (_indexType == IndexType.Simple || _indexType == IndexType.Unique)
-                _indexName = $"{tableName.Trim().ToLower()}_{_name.Trim().ToLower()}_idx";
+                _indexName = $"{tableName.Trim().ToLowerInvariant()}_{_name.Trim().ToLowerInvariant()}_idx";
         }
 
 

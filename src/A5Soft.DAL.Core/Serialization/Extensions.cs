@@ -93,46 +93,7 @@ namespace A5Soft.DAL.Core.Serialization
         /// <param name="filePath">a path to the file</param>
         public static SqlRepository ReadSqlRepositoryFromXmlFile(string filePath)
         {
-            if (filePath.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(filePath));
-            if (!File.Exists(filePath)) throw new FileNotFoundException(
-                string.Format(Properties.Resources.FileNotFound, filePath), filePath);
-
-            var serializer = new XmlSerializer();
-
-            try
-            {
-                return serializer.Deserialize<SqlRepository>(
-                    File.ReadAllText(filePath, new UTF8Encoding(false)));
-            }
-            catch (Exception)
-            {
-                try
-                {
-                    return serializer.Deserialize<SqlRepository>(
-                        File.ReadAllText(filePath, new UTF8Encoding(true)));
-                }
-                catch (Exception)
-                {
-                    try
-                    {
-                        return serializer.Deserialize<SqlRepository>(
-                            File.ReadAllText(filePath, Encoding.Unicode));
-                    }
-                    catch (Exception)
-                    {
-                        try
-                        {
-                            return serializer.Deserialize<SqlRepository>(
-                                File.ReadAllText(filePath, Encoding.ASCII));
-                        }
-                        catch (Exception ex)
-                        {
-                            throw new InvalidDataException(string.Format(Properties.Resources.InvalidSqlRepositoryFileFormatException,
-                                filePath, ex.Message));
-                        }
-                    }
-                }
-            }
+            return ReadFromXmlFile<SqlRepository>(filePath);
         }
 
         /// <summary>
@@ -140,7 +101,7 @@ namespace A5Soft.DAL.Core.Serialization
         /// </summary>
         /// <param name="schema">a <see cref="Schema"/> instance to save</param>
         /// <param name="filePath">a path to the file</param>
-        public static void SaveToXmlFile(this DbSchema.Schema schema, string filePath)
+        public static void SaveToXmlFile(this Schema schema, string filePath)
         {
             if (null == schema) throw new ArgumentNullException(nameof(schema));
             if (filePath.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(filePath));
@@ -154,46 +115,35 @@ namespace A5Soft.DAL.Core.Serialization
         /// Creates a <see cref="Schema"/> instance using (serialized) data in the XML file specified.
         /// </summary>
         /// <param name="filePath">a path to the file</param>
-        public static DbSchema.Schema ReadDbSchemaFromXmlFile(string filePath)
+        public static Schema ReadDbSchemaFromXmlFile(string filePath)
+        {
+            return ReadFromXmlFile<DbSchema.Schema>(filePath);
+        }
+
+        private static T ReadFromXmlFile<T>(string filePath)
         {
             if (filePath.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(filePath));
-            if (!File.Exists(filePath)) throw new FileNotFoundException(
-                string.Format(Properties.Resources.FileNotFound, filePath), filePath);
+            if (!File.Exists(filePath)) throw new FileNotFoundException($"File {filePath} not found.", filePath);
 
             var serializer = new XmlSerializer();
 
             try
             {
-                return serializer.Deserialize<DbSchema.Schema>(
-                    File.ReadAllText(filePath, new UTF8Encoding(false)));
+                // the encoding is defined by the byte order mark (if any), otherwise it is UTF-8
+                return serializer.Deserialize<T>(File.ReadAllText(filePath));
             }
-            catch (Exception)
+            catch (InvalidOperationException ex)
             {
                 try
                 {
-                    return serializer.Deserialize<DbSchema.Schema>(
-                        File.ReadAllText(filePath, new UTF8Encoding(true)));
+                    // UTF-16 without a byte order mark
+                    return serializer.Deserialize<T>(File.ReadAllText(filePath, Encoding.Unicode));
                 }
-                catch (Exception)
+                catch (InvalidOperationException)
                 {
-                    try
-                    {
-                        return serializer.Deserialize<DbSchema.Schema>(
-                            File.ReadAllText(filePath, Encoding.Unicode));
-                    }
-                    catch (Exception)
-                    {
-                        try
-                        {
-                            return serializer.Deserialize<DbSchema.Schema>(
-                                File.ReadAllText(filePath, Encoding.ASCII));
-                        }
-                        catch (Exception ex)
-                        {
-                            throw new InvalidDataException(string.Format(Properties.Resources.InvalidSqlRepositoryFileFormatException,
-                                filePath, ex.Message));
-                        }
-                    }
+                    // the first exception describes the actual problem
+                    throw new InvalidDataException(
+                        $"File '{filePath}' format is invalid: {ex.InnerException?.Message ?? ex.Message}", ex);
                 }
             }
         }
@@ -207,7 +157,7 @@ namespace A5Soft.DAL.Core.Serialization
         /// <param name="files">path to the files</param>
         /// <param name="forExtensions">identifiers (guid's) of the extensions to use
         /// (if null, will use all the available schemas)</param>
-        public static DbSchema.Schema ReadAggregateDbSchema(IEnumerable<string> files, 
+        public static Schema ReadAggregateDbSchema(IEnumerable<string> files, 
             Guid[] forExtensions = null)
         {
             if (null == files) throw new ArgumentNullException(nameof(files));
@@ -217,9 +167,9 @@ namespace A5Soft.DAL.Core.Serialization
             foreach (var filePath in files)
             {
                 var item = ReadDbSchemaFromXmlFile(filePath);
-                if (null == forExtensions || item.ExtensionGuid.IsNullOrWhiteSpace() 
+                if (null == forExtensions || item.ExtensionGuid.IsNullOrWhiteSpace()
                     || forExtensions.Contains(new Guid(item.ExtensionGuid)))
-                    result.Add(ReadDbSchemaFromXmlFile(filePath));
+                    result.Add(item);
             }
 
             if (result.Count < 1)
@@ -227,6 +177,5 @@ namespace A5Soft.DAL.Core.Serialization
 
             return new DbSchema.Schema(result, forExtensions);
         }
-
     }
 }

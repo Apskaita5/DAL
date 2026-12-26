@@ -20,10 +20,6 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <param name="propName">a name of the the property that the value is managed by; match LightDataColumn name 
         /// that is returned on business object field (required)</param>
         /// <param name="persistenceType">a value indicating how a field value is persisted in the database</param>
-        /// <param name="valueSetter">a method to set a value of the mapped field for a class instance
-        /// (required for selects and init)</param>
-        /// <param name="valueGetter">a method to get a value of the mapped field for a class instance
-        /// (required for inserts and updates)</param>
         /// <param name="updateScope">an update scope that updates the property value in database.
         /// Update scopes are application defined enums that convert nicely to int, e.g. Financial, Depreciation etc.
         /// If no scope is assigned the field value is updated for every scope.</param>
@@ -67,7 +63,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// If no scope is assigned the field value is updated for every scope.
         /// If multiple scope combinations are used, the enum should be defined as [Flags].
         /// in that case: (a) a field should only be assigned to a single scope;
-        /// (b) a bitwise check is used: (fieldScope & requestedScope) != 0;
+        /// (b) a bitwise check is used: (fieldScope &amp; requestedScope) != 0;
         /// (c) <see cref="OrmIdentityMapBase{T}.ScopeIsFlag"/> should be set to true.
         /// </summary>
         public int? UpdateScope { get; }

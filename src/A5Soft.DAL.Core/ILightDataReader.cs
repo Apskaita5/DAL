@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 
 namespace A5Soft.DAL.Core
 {
-    public interface ILightDataReader
+    public interface ILightDataReader : IAsyncDisposable
     {
         Task<bool> ReadAsync(CancellationToken ct = default);
 
@@ -53,9 +53,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as boolean.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertBool"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertBool"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         bool GetBoolean(int i);
 
@@ -63,9 +63,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as byte.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertByte"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertByte"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         byte GetByte(int i);
 
@@ -73,9 +73,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as sbyte.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertSByte"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertSByte"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         sbyte GetSByte(int i);
 
@@ -94,9 +94,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as char.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertChar"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertChar"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         char GetChar(int i);
 
@@ -104,9 +104,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as Guid.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertGuid"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertGuid"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         Guid GetGuid(int i);
 
@@ -114,9 +114,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as Int16.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertInt16"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertInt16"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         short GetInt16(int i);
 
@@ -124,9 +124,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as Int32.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertInt32"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertInt32"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         int GetInt32(int i);
 
@@ -134,9 +134,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as Int64.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertInt64"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertInt64"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         long GetInt64(int i);
 
@@ -144,9 +144,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as float.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertFloat"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertFloat"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         float GetFloat(int i);
 
@@ -154,9 +154,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as double.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertDouble"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertDouble"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         double GetDouble(int i);
 
@@ -164,7 +164,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as string.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.GetString"/> method
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.GetString"/> method
         /// (that never throws as all types are convertible to string).</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         string GetString(int i);
@@ -173,9 +173,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as decimal.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertDecimal"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertDecimal"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         decimal GetDecimal(int i);
 
@@ -183,11 +183,11 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as DateTime.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="o:TypeConverters.TryConvertDateTime"/> method.
+        /// <remarks>Uses <see cref="o:TypeConverters.TypeConverters.TryConvertDateTime"/> method.
         /// Uses either default formats or formats specified by 
         /// <see cref="LightDataTable.DateTimeFormats">parent table</see>.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         DateTime GetDateTime(int i);
 
@@ -197,7 +197,7 @@ namespace A5Soft.DAL.Core
         /// <param name="i">The zero-based index of the column.</param>
         /// <remarks>Uses <see cref="o:GetDateTime"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         DateTimeOffset GetDateTimeOffset(int i);
 
@@ -205,7 +205,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as byte array.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertByteArray"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertByteArray"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         byte[] GetByteArray(int i);
@@ -215,9 +215,9 @@ namespace A5Soft.DAL.Core
         /// </summary>
         /// <typeparam name="T">The type of the enumeration.</typeparam>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertEnum{T}"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertEnum{T}"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format 
         /// or string/int value is not defined for the enumeration.</exception>
         /// <exception cref="ArgumentException">Type T is not an enumeration.</exception>
@@ -227,7 +227,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as boolean.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertBool"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertBool"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         bool? GetNullableBoolean(int i);
@@ -236,7 +236,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as byte.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertByte"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertByte"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         byte? GetByteNullable(int i);
@@ -245,7 +245,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as sbyte.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertSByte"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertSByte"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         sbyte? GetSByteNullable(int i);
@@ -254,7 +254,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as char.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertChar"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertChar"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         char? GetCharNullable(int i);
@@ -263,7 +263,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as Guid.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertGuid"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertGuid"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         Guid? GetGuidNullable(int i);
@@ -272,7 +272,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as Int16.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertInt16"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertInt16"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         short? GetInt16Nullable(int i);
@@ -281,7 +281,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as Int32.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertInt32"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertInt32"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         int? GetInt32Nullable(int i);
@@ -290,7 +290,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as Int64.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertInt64"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertInt64"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         long? GetInt64Nullable(int i);
@@ -299,7 +299,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as float.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertFloat"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertFloat"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         float? GetFloatNullable(int i);
@@ -308,7 +308,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as double.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertDouble"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertDouble"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         double? GetDoubleNullable(int i);
@@ -317,7 +317,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as decimal.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertDecimal"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertDecimal"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         decimal? GetDecimalNullable(int i);
@@ -326,7 +326,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as DateTime.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="o:TypeConverters.TryConvertDateTime"/> method.
+        /// <remarks>Uses <see cref="o:TypeConverters.TypeConverters.TryConvertDateTime"/> method.
         /// Uses either default formats or formats specified by 
         /// <see cref="LightDataTable.DateTimeFormats">parent table</see>.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
@@ -338,7 +338,7 @@ namespace A5Soft.DAL.Core
         /// </summary>
         /// <typeparam name="T">The type of the enumeration.</typeparam>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertBool"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertBool"/> method.</remarks>
         /// <exception cref="FormatException">The object value is not in an appropriate format 
         /// or string/int value is not defined for the enumeration.</exception>
         /// <exception cref="ArgumentException">Type T is not an enumeration.</exception>
@@ -348,9 +348,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as boolean.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertGuid"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertGuid"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         bool GetBoolean(string columnName);
 
@@ -358,9 +358,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as byte.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertByte"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertByte"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         byte GetByte(string columnName);
 
@@ -368,9 +368,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as sbyte.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertSByte"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertSByte"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         sbyte GetSByte(string columnName);
 
@@ -378,9 +378,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as char.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertChar"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertChar"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         char GetChar(string columnName);
 
@@ -388,9 +388,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as Guid.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertGuid"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertGuid"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         Guid GetGuid(string columnName);
 
@@ -398,9 +398,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as Int16.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertInt16"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertInt16"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         short GetInt16(string columnName);
 
@@ -408,9 +408,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as Int32.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertInt32"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertInt32"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         int GetInt32(string columnName);
 
@@ -418,9 +418,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as Int64.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertInt64"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertInt64"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         long GetInt64(string columnName);
 
@@ -428,9 +428,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as float.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertFloat"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertFloat"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         float GetFloat(string columnName);
 
@@ -438,9 +438,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as double.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertDouble"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertDouble"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         double GetDouble(string columnName);
 
@@ -448,7 +448,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as string.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.GetString"/> method
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.GetString"/> method
         /// (that never throws as all types are convertible to string).</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         string GetString(string columnName);
@@ -457,9 +457,9 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as decimal.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertDecimal"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertDecimal"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         decimal GetDecimal(string columnName);
 
@@ -467,11 +467,11 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as DateTime.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="o:TypeConverters.TryConvertDateTime"/> method.
+        /// <remarks>Uses <see cref="o:TypeConverters.TypeConverters.TryConvertDateTime"/> method.
         /// Uses either default formats or formats specified by 
         /// <see cref="LightDataTable.DateTimeFormats">parent table</see>.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         DateTime GetDateTime(string columnName);
 
@@ -481,7 +481,7 @@ namespace A5Soft.DAL.Core
         /// <param name="columnName">A name of the column.</param>
         /// <remarks>Uses <see cref="o:GetDateTime"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         DateTimeOffset GetDateTimeOffset(string columnName);
 
@@ -489,7 +489,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as byte[].
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertByteArray"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertByteArray"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         byte[] GetByteArray(string columnName);
@@ -499,8 +499,8 @@ namespace A5Soft.DAL.Core
         /// </summary>
         /// <typeparam name="T">The type of the enumeration.</typeparam>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertEnum{T}"/> method.</remarks>
-        /// <exception cref="ArgumentNullException">Failed to convert null value.</exception>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertEnum{T}"/> method.</remarks>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format 
         /// or string/int value is not defined for the enumeration.</exception>
         /// <exception cref="ArgumentException">Type T is not an enumeration.</exception>
@@ -510,7 +510,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as boolean.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertBool"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertBool"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         bool? GetBooleanNullable(string columnName);
@@ -519,7 +519,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as byte.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertByte"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertByte"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         byte? GetByteNullable(string columnName);
@@ -528,7 +528,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as sbyte.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertSByte"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertSByte"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         sbyte? GetSByteNullable(string columnName);
@@ -537,7 +537,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as char.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertChar"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertChar"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         char? GetCharNullable(string columnName);
@@ -546,7 +546,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as Guid.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertGuid"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertGuid"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         Guid? GetGuidNullable(string columnName);
@@ -555,7 +555,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as Int16.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertInt16"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertInt16"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         short? GetInt16Nullable(string columnName);
@@ -564,7 +564,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as Int32.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertInt32"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertInt32"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         int? GetInt32Nullable(string columnName);
@@ -573,7 +573,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as Int64.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertInt64"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertInt64"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         long? GetInt64Nullable(string columnName);
@@ -582,7 +582,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as float.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertFloat"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertFloat"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         float? GetFloatNullable(string columnName);
@@ -591,7 +591,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as double.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertDouble"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertDouble"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         double? GetDoubleNullable(string columnName);
@@ -600,7 +600,7 @@ namespace A5Soft.DAL.Core
         /// Gets the data stored in the column specified as decimal.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertDecimal"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertDecimal"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         decimal? GetDecimalNullable(string columnName);
@@ -622,7 +622,7 @@ namespace A5Soft.DAL.Core
         /// </summary>
         /// <typeparam name="T">The type of the enumeration.</typeparam>
         /// <param name="columnName">A name of the column.</param>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertEnum{T}"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertEnum{T}"/> method.</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         T? GetEnumNullable<T>(string columnName) where T : struct;
@@ -639,7 +639,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartible data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryGetBoolean"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryGetBoolean"/> method.</remarks>
         bool TryGetBoolean(int i, out bool result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -669,7 +669,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertSByte"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertSByte"/> method.</remarks>
         bool TryGetSByte(int i, out sbyte result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -684,7 +684,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertChar"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertChar"/> method.</remarks>
         bool TryGetChar(int i, out char result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -699,7 +699,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertGuid"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertGuid"/> method.</remarks>
         bool TryGetGuid(int i, out Guid result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -714,7 +714,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertInt16"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertInt16"/> method.</remarks>
         bool TryGetInt16(int i, out short result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -729,7 +729,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertInt32"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertInt32"/> method.</remarks>
         bool TryGetInt32(int i, out int result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -744,7 +744,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertInt64"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertInt64"/> method.</remarks>
         bool TryGetInt64(int i, out Int64 result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -759,7 +759,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertFloat"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertFloat"/> method.</remarks>
         bool TryGetFloat(int i, out float result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -774,7 +774,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertDouble"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertDouble"/> method.</remarks>
         bool TryGetDouble(int i, out double result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -789,7 +789,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertDecimal"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertDecimal"/> method.</remarks>
         bool TryGetDecimal(int i, out decimal result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -804,7 +804,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="o:TypeConverters.TryConvertDateTime"/> method.
+        /// <remarks>Uses <see cref="o:TypeConverters.TypeConverters.TryConvertDateTime"/> method.
         /// Uses either default formats or formats specified by 
         /// <see cref="LightDataTable.DateTimeFormats">parent table</see>.</remarks>
         bool TryGetDateTime(int i, out DateTime result, bool ignoreFormatException = false);
@@ -821,7 +821,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertByteArray"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertByteArray"/> method.</remarks>
         bool TryGetByteArray(int i, out byte[] result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -838,7 +838,7 @@ namespace A5Soft.DAL.Core
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="ArgumentException">Type T is not an enumeration.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertEnum{T}"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertEnum{T}"/> method.</remarks>
         bool TryGetEnum<T>(int i, out T result, bool ignoreFormatException = false) where T : struct;
 
         /// <summary>
@@ -853,7 +853,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertBool"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertBool"/> method.</remarks>
         bool TryGetBoolean(string columnName, out bool result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -868,7 +868,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertByte"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertByte"/> method.</remarks>
         bool TryGetByte(string columnName, out byte result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -883,7 +883,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertSByte"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertSByte"/> method.</remarks>
         bool TryGetSByte(string columnName, out sbyte result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -898,7 +898,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertChar"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertChar"/> method.</remarks>
         bool TryGetChar(string columnName, out char result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -913,7 +913,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertGuid"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertGuid"/> method.</remarks>
         bool TryGetGuid(string columnName, out Guid result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -928,7 +928,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertInt16"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertInt16"/> method.</remarks>
         bool TryGetInt16(string columnName, out short result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -943,7 +943,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertInt32"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertInt32"/> method.</remarks>
         bool TryGetInt32(string columnName, out int result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -958,7 +958,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertInt64"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertInt64"/> method.</remarks>
         bool TryGetInt64(string columnName, out Int64 result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -973,7 +973,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertFloat"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertFloat"/> method.</remarks>
         bool TryGetFloat(string columnName, out float result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -988,7 +988,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertDouble"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertDouble"/> method.</remarks>
         bool TryGetDouble(string columnName, out double result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -1003,7 +1003,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertDecimal"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertDecimal"/> method.</remarks>
         bool TryGetDecimal(string columnName, out decimal result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -1018,7 +1018,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="o:TypeConverters.TryConvertDateTime"/> method.
+        /// <remarks>Uses <see cref="o:TypeConverters.TypeConverters.TryConvertDateTime"/> method.
         /// Uses either default formats or formats specified by 
         /// <see cref="LightDataTable.DateTimeFormats">parent table</see>.</remarks>
         bool TryGetDateTime(string columnName, out DateTime result, bool ignoreFormatException = false);
@@ -1035,7 +1035,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertByteArray"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertByteArray"/> method.</remarks>
         bool TryGetByteArray(string columnName, out byte[] result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -1052,7 +1052,7 @@ namespace A5Soft.DAL.Core
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="ArgumentException">Type T is not an enumeration.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertByte"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertByte"/> method.</remarks>
         bool TryGetEnum<T>(string columnName, out T result, bool ignoreFormatException = false) where T : struct;
 
         /// <summary>
@@ -1073,10 +1073,10 @@ namespace A5Soft.DAL.Core
         /// If the conversion fails, returns defaultValue.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <param name="defaultValue">The value to return if the conversion fails.</param> 
+        /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param>  
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetByte"/> method.</remarks>
         byte GetByteOrDefault(int i, byte defaultValue, bool ignoreFormatException = false);
@@ -1101,8 +1101,8 @@ namespace A5Soft.DAL.Core
         /// <param name="i">The zero-based index of the column.</param>
         /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param> 
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetChar"/> method.</remarks>
         char GetCharOrDefault(int i, char defaultValue, bool ignoreFormatException = false);
@@ -1112,10 +1112,10 @@ namespace A5Soft.DAL.Core
         /// If the conversion fails, returns defaultValue.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <param name="defaultValue">The value to return if the conversion fails.</param> 
+        /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param>    
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetGuid"/> method.</remarks>
         Guid GetGuidOrDefault(int i, Guid defaultValue, bool ignoreFormatException = false);
@@ -1127,8 +1127,8 @@ namespace A5Soft.DAL.Core
         /// <param name="i">The zero-based index of the column.</param>
         /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param>  
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetInt16"/> method.</remarks>
         short GetInt16OrDefault(int i, short defaultValue, bool ignoreFormatException = false);
@@ -1153,8 +1153,8 @@ namespace A5Soft.DAL.Core
         /// <param name="i">The zero-based index of the column.</param>
         /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param>     
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetInt64"/> method.</remarks>
         Int64 GetInt64OrDefault(int i, Int64 defaultValue, bool ignoreFormatException = false);
@@ -1166,8 +1166,8 @@ namespace A5Soft.DAL.Core
         /// <param name="i">The zero-based index of the column.</param>
         /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param> 
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetFloat"/> method.</remarks>
         float GetFloatOrDefault(int i, float defaultValue, bool ignoreFormatException = false);
@@ -1177,10 +1177,10 @@ namespace A5Soft.DAL.Core
         /// If the conversion fails, returns defaultValue.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <param name="defaultValue">The value to return if the conversion fails.</param> 
+        /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param> 
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetDouble"/> method.</remarks>
         double GetDoubleOrDefault(int i, double defaultValue, bool ignoreFormatException = false);
@@ -1209,10 +1209,10 @@ namespace A5Soft.DAL.Core
         /// If the conversion fails, returns defaultValue.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <param name="defaultValue">The value to return if the conversion fails.</param> 
+        /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param>   
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetDecimal"/> method.</remarks>
         decimal GetDecimalOrDefault(int i, decimal defaultValue, bool ignoreFormatException = false);
@@ -1222,10 +1222,10 @@ namespace A5Soft.DAL.Core
         /// If the conversion fails, returns defaultValue.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <param name="defaultValue">The value to return if the conversion fails.</param> 
+        /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param>     
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TypeConverters.TryConvertDateTime"/> method.
         /// Uses either default formats or formats specified by 
@@ -1237,10 +1237,10 @@ namespace A5Soft.DAL.Core
         /// If the conversion fails, returns defaultValue.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <param name="defaultValue">The value to return if the conversion fails.</param>  
+        /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param>   
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetByteArray"/> method.</remarks>
         byte[] GetByteArrayOrDefault(int i, byte[] defaultValue, bool ignoreFormatException = false);
@@ -1251,10 +1251,10 @@ namespace A5Soft.DAL.Core
         /// </summary>
         /// <typeparam name="T">The type of the enumeration.</typeparam>
         /// <param name="i">The zero-based index of the column.</param>
-        /// <param name="defaultValue">The value to return if the conversion fails.</param>  
+        /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param>         
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetEnum"/> method.</remarks>
         T GetEnumOrDefault<T>(int i, T defaultValue, bool ignoreFormatException = false) where T : struct;
@@ -1266,8 +1266,8 @@ namespace A5Soft.DAL.Core
         /// <param name="columnName">A name of the column.</param>
         /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param>    
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetBoolean"/> method.</remarks>
         bool GetBooleanOrDefault(string columnName, bool defaultValue, bool ignoreFormatException = false);
@@ -1277,9 +1277,9 @@ namespace A5Soft.DAL.Core
         /// If the conversion fails, returns defaultValue.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <param name="defaultValue">The value to return if the conversion fails.</param> 
+        /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
+        /// conversion fails not due to null values but due to incompartimble data formats,
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetByte"/> method.</remarks>
@@ -1290,10 +1290,10 @@ namespace A5Soft.DAL.Core
         /// If the conversion fails, returns defaultValue.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <param name="defaultValue">The value to return if the conversion fails.</param>  
+        /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param>   
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>  
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetSByte"/> method.</remarks>
         sbyte GetSByteOrDefault(string columnName, sbyte defaultValue, bool ignoreFormatException = false);
@@ -1303,10 +1303,10 @@ namespace A5Soft.DAL.Core
         /// If the conversion fails, returns defaultValue.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <param name="defaultValue">The value to return if the conversion fails.</param>  
+        /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param>  
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetChar"/> method.</remarks>
         char GetCharOrDefault(string columnName, char defaultValue, bool ignoreFormatException = false);
@@ -1316,10 +1316,10 @@ namespace A5Soft.DAL.Core
         /// If the conversion fails, returns defaultValue.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <param name="defaultValue">The value to return if the conversion fails.</param>  
+        /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param>     
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetGuid"/> method.</remarks>
         Guid GetGuidOrDefault(string columnName, Guid defaultValue, bool ignoreFormatException = false);
@@ -1329,10 +1329,10 @@ namespace A5Soft.DAL.Core
         /// If the conversion fails, returns defaultValue.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <param name="defaultValue">The value to return if the conversion fails.</param> 
+        /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param>   
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetInt16"/> method.</remarks>
         short GetInt16OrDefault(string columnName, short defaultValue, bool ignoreFormatException = false);
@@ -1342,10 +1342,10 @@ namespace A5Soft.DAL.Core
         /// If the conversion fails, returns defaultValue.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <param name="defaultValue">The value to return if the conversion fails.</param> 
+        /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param>    
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetInt32"/> method.</remarks>
         int GetInt32OrDefault(string columnName, int defaultValue, bool ignoreFormatException = false);
@@ -1355,10 +1355,10 @@ namespace A5Soft.DAL.Core
         /// If the conversion fails, returns defaultValue.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <param name="defaultValue">The value to return if the conversion fails.</param>  
+        /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param>   
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetInt64"/> method.</remarks>
         Int64 GetInt64OrDefault(string columnName, Int64 defaultValue, bool ignoreFormatException = false);
@@ -1370,8 +1370,8 @@ namespace A5Soft.DAL.Core
         /// <param name="columnName">A name of the column.</param>
         /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param>  
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetFloat"/> method.</remarks>
         float GetFloatOrDefault(string columnName, float defaultValue, bool ignoreFormatException = false);
@@ -1381,10 +1381,10 @@ namespace A5Soft.DAL.Core
         /// If the conversion fails, returns defaultValue.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <param name="defaultValue">The value to return if the conversion fails.</param>   
+        /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param> 
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetDouble"/> method.</remarks>
         double GetDoubleOrDefault(string columnName, double defaultValue, bool ignoreFormatException = false);
@@ -1395,9 +1395,6 @@ namespace A5Soft.DAL.Core
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
         /// <param name="defaultValue">The value to return if the conversion fails.</param>
-        /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param>      
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:GetString">TryGetString</see> method.</remarks>
         string GetStringOrDefault(string columnName, string defaultValue);
@@ -1407,9 +1404,6 @@ namespace A5Soft.DAL.Core
         /// If the conversion fails, returns string.Empty.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:GetString">TryGetString</see> method.</remarks>
         string GetStringOrDefault(string columnName);
@@ -1419,10 +1413,10 @@ namespace A5Soft.DAL.Core
         /// If the conversion fails, returns defaultValue.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <param name="defaultValue">The value to return if the conversion fails.</param> 
+        /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param> 
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetDecimal"/> method.</remarks>
         decimal GetDecimalOrDefault(string columnName, decimal defaultValue, bool ignoreFormatException = false);
@@ -1432,13 +1426,13 @@ namespace A5Soft.DAL.Core
         /// If the conversion fails, returns defaultValue.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <param name="defaultValue">The value to return if the conversion fails.</param> 
+        /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param> 
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetDateTime"/> method.
-        /// Uses either default formats or formats specified by 
+        /// Uses either default formats or formats specified by
         /// <see cref="LightDataTable.DateTimeFormats">parent table</see>.</remarks>
         DateTime GetDateTimeOrDefault(string columnName, DateTime defaultValue, bool ignoreFormatException = false);
 
@@ -1447,10 +1441,10 @@ namespace A5Soft.DAL.Core
         /// If the conversion fails, returns defaultValue.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
-        /// <param name="defaultValue">The value to return if the conversion fails.</param> 
+        /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param> 
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetByteArray"/> method.</remarks>
         byte[] GetByteArrayOrDefault(string columnName, byte[] defaultValue, bool ignoreFormatException = false);
@@ -1463,8 +1457,8 @@ namespace A5Soft.DAL.Core
         /// <param name="columnName">A name of the column.</param>
         /// <param name="defaultValue">The value to return if the conversion fails.</param>
         /// <param name="ignoreFormatException">whether to ignore FormatException, i.e. when the
-        /// conversion fails not due to null values but due to incompartimble data formats, 
-        /// e.g. double instead of DateTime</param>    
+        /// conversion fails not due to null values but due to incompartimble data formats,
+        /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetEnum"/> method.</remarks>
         T GetEnumOrDefault<T>(string columnName, T defaultValue, bool ignoreFormatException = false) where T : struct;

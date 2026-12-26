@@ -108,14 +108,14 @@ namespace A5Soft.DAL.Core
 
             var result = new LightDataTable();
 
-            if (!await reader.ReadAsync(ct))
+            if (!await reader.ReadAsync(ct).ConfigureAwait(false))
             {
                 result.Columns.Add(reader);
                 return result;
             }
 
             result.Columns.Add(reader);
-            await result.Rows.AddAsync(reader, ct);
+            await result.Rows.AddAsync(reader, ct).ConfigureAwait(false);
 
             return result;
         }
