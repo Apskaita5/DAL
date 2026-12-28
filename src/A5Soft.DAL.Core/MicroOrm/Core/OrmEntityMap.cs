@@ -23,6 +23,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         private readonly List<OrmFieldMapBase<T>> _fields;
         private readonly List<OrmLookupFieldMapBase<T>> _lookupFields;
         private readonly List<IChildMap<T>> _children;
+        private readonly List<IChildListQueryMap<T>> _childListQueries;
         private readonly OrmFieldMapBase<T>[] _readFields;
         private readonly OrmFieldMapBase<T>[] _initFields;
         private readonly OrmLookupFieldMapBase<T>[] _readLookupFields;
@@ -54,6 +55,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                 .Select(f => (OrmLookupFieldMapBase<T>)f.GetValue(null)).ToList();
             _children = staticFieldsInfo.Where(f => typeof(IChildMap<T>).IsAssignableFrom(f.FieldType))
                 .Select(f => (IChildMap<T>)f.GetValue(null)).ToList();
+            _childListQueries = staticFieldsInfo.Where(f => typeof(IChildListQueryMap<T>).IsAssignableFrom(f.FieldType))
+               .Select(f => (IChildListQueryMap<T>)f.GetValue(null)).ToList();
 
             if (_fields.Count < 1 && _lookupFields.Count < 1) throw new NotSupportedException(
                 string.Format(Properties.Resources.NoFieldMapsForMicroOrmException, typeof(T).FullName));
@@ -422,6 +425,21 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         }
 
         /// <summary>
+        /// Gets a parameter for a new value of one property; its name is the name of the database field.
+        /// </summary>
+        /// <param name="propName">a name of the property</param>
+        /// <param name="value">a new value</param>
+        internal SqlParam GetParamForValue(string propName, object value)
+        {
+            var field = _fields.FirstOrDefault(f => f.PropName == propName
+            && f.DbFieldName != string.Empty)
+                ?? throw new ArgumentException(
+                    $"{typeof(T).Name}.{propName} does not have a field map with a database field.", nameof(propName));
+
+            return field.GetParamForValue(value);
+        }
+
+        /// <summary>
         /// Sets standard audit fields before updating the entity data in the database.
         /// </summary>
         /// <param name="instance">an instance of a business object to set the audit data for</param>
@@ -552,6 +570,91 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         }
 
         /// <summary>
+        /// Loads business objects from all the rows of a query result and closes the reader.
+        /// </summary>
+        /// <param name="reader">data fetched from the database</param>
+        /// <param name="lookupResolver">a resolver for lookup values</param>
+        /// <param name="ct">a cancellation token (if any)</param>
+        internal async Task<List<T>> LoadListAsync(ILightDataReader reader, OrmServiceLookupResolver lookupResolver,
+            CancellationToken ct)
+        {
+            var result = new List<T>();
+
+            try
+            {
+                int[] columns = null;
+
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    // the same for all the rows
+                    if (null == columns) columns = GetReadColumns(reader);
+
+                    var item = _identity.CreateInstance();
+                    await LoadValuesAsync(item, reader, columns, lookupResolver)
+                        .ConfigureAwait(false);
+                    result.Add(item);
+                }
+            }
+            finally
+            {
+                await reader.CloseAsync().ConfigureAwait(false);
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Loads business objects from all the rows of a query result, groups them by the key of their parent
+        /// and closes the reader.
+        /// </summary>
+        /// <typeparam name="TKey">a type of the parent key, e.g. Guid</typeparam>
+        /// <param name="reader">data fetched from the database</param>
+        /// <param name="parentKeyName">a name of the column that contains the parent key; the column is not a part of
+        /// this map</param>
+        /// <param name="lookupResolver">a resolver for lookup values</param>
+        /// <param name="ct">a cancellation token (if any)</param>
+        internal async Task<Dictionary<TKey, List<T>>> LoadListsByParentAsync<TKey>(ILightDataReader reader,
+            string parentKeyName, OrmServiceLookupResolver lookupResolver, CancellationToken ct)
+        {
+            var result = new Dictionary<TKey, List<T>>();
+
+            try
+            {
+                var readParentKey = ColumnGetter<ILightDataReader, TKey>.Delegate;
+                var parentKeyColumn = -1;
+                int[] columns = null;
+
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    // the same for all the rows
+                    if (null == columns)
+                    {
+                        columns = GetReadColumns(reader);
+                        parentKeyColumn = reader.GetOrdinal(parentKeyName);
+                    }
+
+                    var item = _identity.CreateInstance();
+                    await LoadValuesAsync(item, reader, columns, lookupResolver)
+                        .ConfigureAwait(false);
+
+                    var parentKey = readParentKey(reader, parentKeyColumn);
+                    if (!result.TryGetValue(parentKey, out var siblings))
+                    {
+                        siblings = new List<T>();
+                        result.Add(parentKey, siblings);
+                    }
+                    siblings.Add(item);
+                }
+            }
+            finally
+            {
+                await reader.CloseAsync().ConfigureAwait(false);
+            }
+
+            return result;
+        }
+
+        /// <summary>
         /// Creates a new instance of business object and initializes it with the data from database.
         /// </summary>
         public async Task<T> InitInstanceAsync(LightDataRow row, OrmServiceLookupResolver lookupResolver)
@@ -614,6 +717,43 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             foreach (var child in _children)
             {
                 await child.LoadChildAsync(instance, primaryKey, service, ct)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        /// <summary>
+        /// Loads child fields data of all the instances from a database using MicroOrm service specified.
+        /// </summary>
+        /// <param name="instances">parent instances to load the child fields for</param>
+        /// <param name="service">a MicroOrm service to use for loading data</param>
+        /// <param name="ct">a cancellation token (if any)</param>
+        internal async Task LoadChildren(List<T> instances, IOrmService service, CancellationToken ct)
+        {
+            if (_children.Count < 1) return;
+
+            foreach (var instance in instances)
+            {
+                await LoadChildren(instance, service, ct)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        /// <summary>
+        /// Loads the child lists of all the instances using one query per child list.
+        /// </summary>
+        /// <param name="instances">parent instances to load the child lists for</param>
+        /// <param name="parentQueryToken">a token of the custom query that fetched the parents; null for the main query</param>
+        /// <param name="parameters">parameters of the query that fetched the parents (if any)</param>
+        /// <param name="service">a MicroOrm service to use for loading data</param>
+        /// <param name="ct">a cancellation token (if any)</param>
+        internal async Task LoadChildListsAsync(List<T> instances, string parentQueryToken, SqlParam[] parameters,
+            IOrmService service, CancellationToken ct)
+        {
+            if (instances.Count < 1) return;
+
+            foreach (var childList in _childListQueries)
+            {
+                await childList.LoadChildListsAsync(instances, parentQueryToken, parameters, service, ct)
                     .ConfigureAwait(false);
             }
         }

@@ -1,4 +1,6 @@
-﻿using System.Collections.Generic;
+﻿using A5Soft.DAL.Core.MicroOrm;
+using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -50,6 +52,20 @@ namespace A5Soft.DAL.Core
         /// <returns></returns>
         Task<List<T>> CustomQueryAsync<T>(string queryToken, SqlParam[] parameters,
             CancellationToken cancellationToken = default) where T : class;
+
+        /// <summary>
+        /// Fetches the children of several parents by one query.
+        /// </summary>
+        /// <typeparam name="T">a type of the children to fetch</typeparam>
+        /// <typeparam name="TKey">a type of the parent key, e.g. Guid</typeparam>
+        /// <param name="queryToken">custom query token</param>
+        /// <param name="parentKeyName">a name of the query result column that contains the parent key;
+        /// the column does not have to be mapped by the child</param>
+        /// <param name="parameters">query parameters (if any)</param>
+        /// <param name="cancellationToken">a cancellation token (if any)</param>
+        /// <returns>lists of the children by the parent key</returns>
+        Task<Dictionary<TKey, List<T>>> QueryChildrenAsync<T, TKey>(string queryToken, string parentKeyName,
+            SqlParam[] parameters, CancellationToken cancellationToken = default) where T : class;
 
         /// <summary>
         /// Fetches a list of all of the business objects of type T using integrated micro ORM.
@@ -238,6 +254,28 @@ namespace A5Soft.DAL.Core
         /// different update scopes (different collections of properties) as an ENUM
         /// which nicely converts into int.</param>
         Task<int> ExecuteUpdateAsync<T>(T instance, string userId = null, int? scope = null) where T : class;
+
+        /// <summary>
+        /// Updates some of the fields of one business object without loading it.
+        /// </summary>
+        /// <typeparam name="T">a type of the business object; its map defines the table and the primary key</typeparam>
+        /// <param name="primaryKey">a primary key value of the business object</param>
+        /// <param name="fields">new values; a name of a parameter is a name of the database field</param>
+        /// <returns>a number of rows affected</returns>
+        /// <remarks>Audit fields (if any) are only updated if they are a part of <paramref name="fields"/>.</remarks>
+        Task<int> UpdateFieldsAsync<T>(object primaryKey, params SqlParam[] fields) where T : class;
+
+        /// <summary>
+        /// Updates some of the fields of one business object without loading it.
+        /// </summary>
+        /// <typeparam name="T">a type of the business object; its map defines the table, the primary key and the fields</typeparam>
+        /// <param name="primaryKey">a primary key value of the business object</param>
+        /// <param name="setFields">sets the new values, e.g.
+        /// entity => entity.Set(x => x.Comments, text).Set(x => x.State, newState)</param>
+        /// <returns>a number of rows affected</returns>
+        /// <remarks>The values are converted by the field maps in the same way as when the whole business object is saved.
+        /// Audit fields (if any) are only updated if they are set by <paramref name="setFields"/>.</remarks>
+        Task<int> UpdateFieldsAsync<T>(object primaryKey, Action<FieldValues<T>> setFields) where T : class;
 
         /// <summary>
         /// Deletes a business object of type T from the database.

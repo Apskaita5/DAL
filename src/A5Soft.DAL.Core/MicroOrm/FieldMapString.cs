@@ -80,10 +80,10 @@ namespace A5Soft.DAL.Core.MicroOrm
         }
 
 
-        internal override SqlParam GetParam(T instance)
+        internal override SqlParam CreateParam(string value)
         {
-            return SqlParam.Create(DbFieldName, _trimValue ? (ValueGetter(instance)?.Trim() ?? _defaultValue)
-                : (ValueGetter(instance) ?? _defaultValue));
+            return SqlParam.Create(DbFieldName, _trimValue ? (value?.Trim() ?? _defaultValue)
+                : (value ?? _defaultValue));
         }
 
         internal override void SetValue(T instance, LightDataRow row, int index)

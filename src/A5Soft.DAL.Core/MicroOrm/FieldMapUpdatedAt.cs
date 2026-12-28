@@ -24,9 +24,9 @@ namespace A5Soft.DAL.Core.MicroOrm
             : base(dbFieldName, propName, FieldPersistenceType.Read | FieldPersistenceType.Insert
                 | FieldPersistenceType.Update, valueSetter, valueGetter, null) { }
 
-        internal override SqlParam GetParam(T instance)
+        internal override SqlParam CreateParam(DateTime value)
         {
-            return SqlParam.Create(DbFieldName, ValueGetter(instance).ToUniversalTime());
+            return SqlParam.Create(DbFieldName, value.ToUniversalTime());
         }
 
         internal override void SetValue(T instance, LightDataRow row, int index)

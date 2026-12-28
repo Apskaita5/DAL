@@ -93,8 +93,12 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             var reader = await GetReaderByParentAsync<T>(parentId, cancellationToken)
                 .ConfigureAwait(false);
 
-            return await ReadListAsync(map, reader, true, cancellationToken)
+            var result = await map.LoadListAsync(reader, _lookupResolver, cancellationToken)
                 .ConfigureAwait(false);
+
+            await map.LoadChildren(result, this, cancellationToken).ConfigureAwait(false);
+
+            return result;
         }
 
         /// <inheritdoc cref="IOrmService.QueryAsync{T}"/>
@@ -106,8 +110,13 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             var reader = await GetQueryReaderAsync<T>(parameters, cancellationToken)
                 .ConfigureAwait(false);
 
-            return await ReadListAsync(map, reader, false, cancellationToken)
+            var result = await map.LoadListAsync(reader, _lookupResolver, cancellationToken)
                 .ConfigureAwait(false);
+
+            await map.LoadChildListsAsync(result, null, parameters, this, cancellationToken)
+                .ConfigureAwait(false);
+
+            return result;
         }
 
         /// <inheritdoc cref="IOrmService.CustomQueryAsync{T}"/>
@@ -119,7 +128,25 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             var reader = await Agent.GetReaderAsync(queryToken, parameters, cancellationToken)
                 .ConfigureAwait(false);
 
-            return await ReadListAsync(map, reader, false, cancellationToken)
+            var result = await map.LoadListAsync(reader, _lookupResolver, cancellationToken)
+                .ConfigureAwait(false);
+
+            await map.LoadChildListsAsync(result, queryToken, parameters, this, cancellationToken)
+                .ConfigureAwait(false);
+
+            return result;
+        }
+
+        /// <inheritdoc cref="IOrmService.QueryChildrenAsync{T, TKey}"/>
+        public async Task<Dictionary<TKey, List<T>>> QueryChildrenAsync<T, TKey>(string queryToken, string parentKeyName,
+            SqlParam[] parameters, CancellationToken cancellationToken = default) where T : class
+        {
+            var map = GetOrCreateMap<T>();
+
+            var reader = await Agent.GetReaderAsync(queryToken, parameters, cancellationToken)
+                .ConfigureAwait(false);
+
+            return await map.LoadListsByParentAsync<TKey>(reader, parentKeyName, _lookupResolver, cancellationToken)
                 .ConfigureAwait(false);
         }
 
@@ -131,51 +158,16 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             var reader = await GetReaderForAllAsync<T>(cancellationToken)
                 .ConfigureAwait(false);
 
-            return await ReadListAsync(map, reader, true, cancellationToken)
+            var result = await map.LoadListAsync(reader, _lookupResolver, cancellationToken)
                 .ConfigureAwait(false);
-        }
 
-        /// <summary>
-        /// Loads business objects from all the rows of the query result and closes the reader.
-        /// </summary>
-        /// <typeparam name="T">a type of the business objects to load</typeparam>
-        /// <param name="map">a map of the business object type</param>
-        /// <param name="reader">a reader of the query result</param>
-        /// <param name="loadChildren">whether to load the child entities (if any)</param>
-        /// <param name="ct">a cancellation token (if any)</param>
-        private async Task<List<T>> ReadListAsync<T>(OrmEntityMap<T> map, ILightDataReader reader,
-            bool loadChildren, CancellationToken ct) where T : class
-        {
-            var result = new List<T>();
+            // ChildListQueryMap: one query for all the parents
+            await map.LoadChildListsAsync(result, null, null, this, cancellationToken)
+                .ConfigureAwait(false);
 
-            try
-            {
-                int[] columns = null;
-
-                while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    // the same for all the rows
-                    if (null == columns) columns = map.GetReadColumns(reader);
-
-                    var item = map.CreateUninitializedInstance();
-                    await map.LoadValuesAsync(item, reader, columns, _lookupResolver)
-                        .ConfigureAwait(false);
-                    result.Add(item);
-                }
-            }
-            finally
-            {
-                await reader.CloseAsync().ConfigureAwait(false);
-            }
-
-            if (loadChildren && map.HasChildren)
-            {
-                foreach (var item in result)
-                {
-                    await map.LoadChildren(item, this, ct)
-                        .ConfigureAwait(false);
-                }
-            }
+            // ChildListMap and ChildMap: one query per parent
+            await map.LoadChildren(result, this, cancellationToken)
+                .ConfigureAwait(false);
 
             return result;
         }
@@ -664,6 +656,44 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             if (map.PrimaryKeyUpdatable) map.UpdatePrimaryKey(instance);
 
             return result;
+        }
+
+        /// <inheritdoc cref="IOrmService.UpdateFieldsAsync{T}(object, SqlParam[])"/>
+        public Task<int> UpdateFieldsAsync<T>(object primaryKey, params SqlParam[] fields) where T : class
+        {
+            if (primaryKey.IsNullOrDbNull()) throw new ArgumentNullException(nameof(primaryKey));
+            if (null == fields || fields.Length < 1) throw new ArgumentNullException(nameof(fields));
+
+            var map = GetOrCreateMap<T>();
+
+            // not cached, because every combination of the fields is a different statement
+            return Agent.ExecuteCommandRawAsync(GetUpdateFieldsStatement(map, fields),
+                fields.Append(SqlParam.Create(map.PrimaryKeyFieldName, primaryKey)).ToArray());
+        }
+
+        /// <inheritdoc cref="IOrmService.UpdateFieldsAsync{T}(object, Action{FieldValues{T}})"/>
+        public Task<int> UpdateFieldsAsync<T>(object primaryKey, Action<FieldValues<T>> setFields) where T : class
+        {
+            if (primaryKey.IsNullOrDbNull()) throw new ArgumentNullException(nameof(primaryKey));
+            if (null == setFields) throw new ArgumentNullException(nameof(setFields));
+
+            var fields = new FieldValues<T>(GetOrCreateMap<T>());
+            setFields(fields);
+
+            return UpdateFieldsAsync<T>(primaryKey, fields.Params.ToArray());
+        }
+
+        /// <summary>
+        /// Gets an update statement for some of the fields of a business object of type T.
+        /// </summary>
+        /// <typeparam name="T">a type of a business object to get an update statement for</typeparam>
+        /// <param name="map">a micro ORM map for a business object type</param>
+        /// <param name="fields">new values; a name of a parameter is a name of the database field</param>
+        protected virtual string GetUpdateFieldsStatement<T>(OrmEntityMap<T> map, SqlParam[] fields) where T : class
+        {
+            return $"UPDATE {GetName(map.TableName)}"
+                + $" SET {string.Join(", ", fields.Select(f => GetEquality(f.Name)))}"
+                + $" WHERE {GetEquality(map.PrimaryKeyFieldName)}";
         }
 
         /// <summary>

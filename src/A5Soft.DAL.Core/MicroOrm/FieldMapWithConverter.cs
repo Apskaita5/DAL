@@ -46,8 +46,8 @@ namespace A5Soft.DAL.Core.MicroOrm
 
             var propInfo = propertyExpression.GetPropInfo();
 
-            if (null == propInfo.GetSetMethod(true)) throw new ArgumentException(
-                $"Property {propInfo.Name} does not have a setter.", nameof(propertyExpression));
+            // throws if there is no field either
+            if (null == propInfo.GetSetMethod(true)) _ = ColumnLoader.GetField(propInfo);
 
             // throws if the type is not supported
             _ = ColumnGetter<ILightDataReader, TDatabase>.Method;
@@ -69,6 +69,11 @@ namespace A5Soft.DAL.Core.MicroOrm
         internal override SqlParam GetParam(TClass instance)
         {
             return SqlParam.Create(DbFieldName, _converter.Convert(_getter(instance)));
+        }
+
+        internal override SqlParam GetParamForValue(object value)
+        {
+            return SqlParam.Create(DbFieldName, _converter.Convert((TProperty)value));
         }
 
         internal override void SetValue(TClass instance, LightDataRow row, int index)

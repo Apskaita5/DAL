@@ -56,9 +56,8 @@ namespace A5Soft.DAL.Core.MicroOrm
                 valueSetter, null, null) { }
 
 
-        internal override SqlParam GetParam(T instance)
+        internal override SqlParam CreateParam(DateTime? value)
         {
-            var value = ValueGetter(instance);
             if (value.HasValue) value = value.Value.Date;
             return SqlParam.Create(DbFieldName, value);
         }

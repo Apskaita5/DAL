@@ -79,6 +79,12 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         internal abstract SqlParam GetParam(T instance);
 
         /// <summary>
+        /// Gets a parameter for a new value of the property.
+        /// </summary>
+        /// <param name="value">a value of the property</param>
+        internal abstract SqlParam GetParamForValue(object value);
+
+        /// <summary>
         /// Sets an instance field value from the query result.
         /// </summary>
         /// <param name="instance">an instance of business object to set the field value for</param>

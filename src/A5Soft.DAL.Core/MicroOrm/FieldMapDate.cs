@@ -63,9 +63,9 @@ namespace A5Soft.DAL.Core.MicroOrm
         }
 
 
-        internal override SqlParam GetParam(T instance)
+        internal override SqlParam CreateParam(DateTime value)
         {
-            return SqlParam.Create(DbFieldName, ValueGetter(instance).Date);
+            return SqlParam.Create(DbFieldName, value.Date);
         }
 
         internal override void SetValue(T instance, LightDataRow row, int index)

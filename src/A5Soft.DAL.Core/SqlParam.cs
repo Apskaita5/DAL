@@ -110,15 +110,5 @@ namespace A5Soft.DAL.Core
             return new SqlParam(name, value.IsNullOrDbNull() ? null : (object)value,
                 Nullable.GetUnderlyingType(type) ?? type, replaceInQuery);
         }
-
-        /// <summary>
-        /// Creates a new SQL query parameter from a name and a value,
-        /// e.g. <c>new SqlParam[] { ("P1", invoice.Id), ("P2", null) }</c>.
-        /// </summary>
-        /// <param name="parameter">a name (without SQL implementation specific prefix) and a value of the parameter</param>
-        public static implicit operator SqlParam((string Name, object Value) parameter)
-        {
-            return Create(parameter.Name, parameter.Value);
-        }
     }
 }

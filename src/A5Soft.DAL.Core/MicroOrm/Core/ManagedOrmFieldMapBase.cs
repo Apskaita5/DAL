@@ -42,7 +42,25 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
         internal override SqlParam GetParam(T instance)
         {
-            return SqlParam.Create(DbFieldName, ValueGetter(instance));
+            return CreateParam(ValueGetter(instance));
+        }
+
+        internal override SqlParam GetParamForValue(object value)
+        {
+            if (!(value is C) && (null != value || null != default(C))) throw new ArgumentException(
+                $"{typeof(T).Name}.{PropName} is saved as {(Nullable.GetUnderlyingType(typeof(C)) ?? typeof(C)).Name},"
+                + $" but its new value is {value?.GetType().Name ?? "null"}.");
+
+            return CreateParam((C)value);
+        }
+
+        /// <summary>
+        /// Creates a parameter for a value; override if the value has to be changed before it is saved.
+        /// </summary>
+        /// <param name="value">a value of the property</param>
+        internal virtual SqlParam CreateParam(C value)
+        {
+            return SqlParam.Create(DbFieldName, value);
         }
     }
 }

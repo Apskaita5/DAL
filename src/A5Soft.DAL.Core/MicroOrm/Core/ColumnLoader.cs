@@ -29,9 +29,43 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             Expression value = Expression.Call(record, ColumnGetter<TRecord, TValue>.Method, index);
             if (null != convert) value = convert(value);
 
-            return Expression.Lambda<Action<TClass, TRecord, int>>(
-                Expression.Call(instance, property.GetSetMethod(true), value),
-                instance, record, index).Compile();
+            var setter = property.GetSetMethod(true);
+            var body = null != setter ? (Expression)Expression.Call(instance, setter, value)
+                : Expression.Assign(Expression.Field(instance, GetField(property)), value);
+
+            return Expression.Lambda<Action<TClass, TRecord, int>>(body, instance, record, index).Compile();
+        }
+
+        /// <summary>
+        /// Gets a field that holds the value of a property without a setter, e.g. _name for Name.
+        /// </summary>
+        /// <param name="property">a property without a setter</param>
+        /// <exception cref="ArgumentException">There is no such field.</exception>
+        public static FieldInfo GetField(PropertyInfo property)
+        {
+            var name = "_" + char.ToLowerInvariant(property.Name[0]) + property.Name.Substring(1);
+
+            return property.DeclaringType.GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                ?? throw new ArgumentException(
+                    $"Property {property.DeclaringType.Name}.{property.Name} has neither a setter nor a field {name}.");
+        }
+
+        /// <summary>
+        /// Compiles (instance, value) => instance.Property = value.
+        /// </summary>
+        /// <typeparam name="TClass">a type of the business object that the property belongs to</typeparam>
+        /// <typeparam name="TValue">a type of the value</typeparam>
+        /// <param name="property">a property to set</param>
+        public static Action<TClass, TValue> CompileSetter<TClass, TValue>(PropertyInfo property)
+        {
+            var instance = Expression.Parameter(typeof(TClass), "instance");
+            var value = Expression.Parameter(typeof(TValue), "value");
+
+            var setter = property.GetSetMethod(true);
+            var body = null != setter ? (Expression)Expression.Call(instance, setter, value)
+                : Expression.Assign(Expression.Field(instance, GetField(property)), value);
+
+            return Expression.Lambda<Action<TClass, TValue>>(body, instance, value).Compile();
         }
     }
 }
