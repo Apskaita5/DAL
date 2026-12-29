@@ -1,4 +1,5 @@
-﻿using A5Soft.DAL.Core.MicroOrm;
+﻿using A5Soft.DAL.Core.DbSchema.Fluent;
+using A5Soft.DAL.Core.MicroOrm;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -33,14 +34,13 @@ namespace A5Soft.DAL.Core.DbSchema
         protected SchemaManagerBase(ISqlAgent agent)
         {
             _agent = agent ?? throw new ArgumentNullException(nameof(agent));
-            
+
             if (!_agent.SqlImplementationId.EqualsByConvention(SqlImplementationId))
-                throw new ArgumentException(string.Format(
-                    Properties.Resources.SqlAgentAndSchemaManagerTypeMismatchException,
-                    _agent.SqlImplementationId, SqlImplementationId), nameof(agent));
+                throw new ArgumentException($"Sql agent implemention id '{_agent.SqlImplementationId}'" +
+                    $" does not match Orm service implementation id '{SqlImplementationId}'.", nameof(agent));
 
             if (_agent.CurrentDatabase.IsNullOrWhiteSpace()) throw new ArgumentException(
-                Properties.Resources.SchemaManagerRequiresDatabaseException, nameof(agent));
+                "SqlAgent has no database assigned.", nameof(agent));
         }
 
 
@@ -50,14 +50,19 @@ namespace A5Soft.DAL.Core.DbSchema
         #region GetDbSchemaErrorsAsync Implementation
 
         /// <inheritdoc cref="ISchemaManager.GetDbSchemaErrorsAsync"/>
-        public async Task<List<SchemaError>> GetDbSchemaErrorsAsync(Schema gaugeSchema, 
+        public async Task<List<SchemaError>> GetDbSchemaErrorsAsync(Schema gaugeSchema,
             CancellationToken cancellationToken = default)
         {
             if (null == gaugeSchema) throw new ArgumentNullException(nameof(gaugeSchema));
             if (gaugeSchema.Tables.Count < 1) throw new ArgumentException(
-                Properties.Resources.SqlAgentBase_GaugeSchemaEmpty);
+                "Gauge database schema is empty.");
 
-            var actualSchema = await GetDbSchemaAsync(cancellationToken).ConfigureAwait(false);
+            var actualSchema = await GetDbSchemaAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            // repairing the "errors" would drop the version table and the tables of the other apps
+            if (FindVersionTable(actualSchema) != null) throw new InvalidOperationException(
+                $"Database {Agent.CurrentDatabase} is upgraded by code, use UpgradeDatabaseAsync.");
 
             return this.GetDbSchemaErrors(gaugeSchema, actualSchema);
         }
@@ -147,6 +152,320 @@ namespace A5Soft.DAL.Core.DbSchema
         /// <inheritdoc cref="ISchemaManager.DropDatabaseAsync"/>
         public abstract Task DropDatabaseAsync();
 
+        #region Upgrades By Code
+
+        /// <summary>
+        /// A name of the reserved table that contains the version of every app (and plugin) that uses the database.
+        /// </summary>
+        public const string VersionTableName = "db_versions";
+
+
+        /// <inheritdoc cref="ISchemaManager.GetDatabaseVersionAsync"/>
+        public async Task<int?> GetDatabaseVersionAsync(string app, CancellationToken cancellationToken = default)
+        {
+            CheckApp(app);
+
+            if (!await Agent.DatabaseExistsAsync(cancellationToken).ConfigureAwait(false)
+                || await Agent.DatabaseEmptyAsync(cancellationToken).ConfigureAwait(false)) return null;
+
+            try
+            {
+                var table = await Agent.FetchTableRawAsync(GetSelectVersionStatement(app),
+                    null, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return table.Rows.Count < 1 ? (int?)null : table.Rows[0].GetInt32(0);
+            }
+            catch (SqlException ex)
+            {
+                var schema = await GetDbSchemaAsync(cancellationToken).ConfigureAwait(false);
+                if (FindVersionTable(schema) != null) throw;
+
+                throw new InvalidOperationException($"Database {Agent.CurrentDatabase} has tables, but no versions."
+                    + " Only a database that was created by UpgradeDatabaseAsync can be upgraded by code.", ex);
+            }
+        }
+
+        /// <inheritdoc cref="ISchemaManager.UpgradeDatabaseAsync"/>
+        public async Task UpgradeDatabaseAsync(string app, IEnumerable<DbUpgrade> upgrades,
+            Schema newDatabaseSchema = null, CancellationToken cancellationToken = default)
+        {
+            CheckApp(app);
+            var allUpgrades = GetUpgradesInOrder(upgrades);
+            if (allUpgrades.Count < 1 && null == newDatabaseSchema) throw new ArgumentException(
+                "There are neither upgrades nor a schema for a new database.", nameof(upgrades));
+            if (Agent.IsTransactionInProgress) throw new InvalidOperationException(
+                "Cannot upgrade a database while a transaction is in progress.");
+
+            var versionTable = GetVersionTable();
+            // first, because an engine that does not support upgrades throws here, i.e. before anything is changed
+            var createVersionTable = GetCreateTableStatements(versionTable);
+
+            if (!await Agent.DatabaseExistsAsync(cancellationToken).ConfigureAwait(false))
+                await CreateDatabaseAsync(new Schema { Tables = { versionTable } }).ConfigureAwait(false);
+            else if (await Agent.DatabaseEmptyAsync(cancellationToken).ConfigureAwait(false))
+                await ExecuteUpgradeAsync(createVersionTable.ToArray()).ConfigureAwait(false);
+
+            var version = await GetDatabaseVersionAsync(app, cancellationToken).ConfigureAwait(false);
+
+            if (version > allUpgrades.Count) throw new InvalidOperationException(
+                $"The database of {app} has version {version}, but this app only knows version {allUpgrades.Count}.");
+
+            if (null == version && null != newDatabaseSchema)
+            {
+                await CreateTablesAsync(app, newDatabaseSchema, allUpgrades.Count, cancellationToken)
+                    .ConfigureAwait(false);
+                return;
+            }
+
+            // all of them are described before the first one is executed, so that a mistake is found before any change
+            var pending = allUpgrades.Where(u => u.Version > (version ?? 0))
+                .Select(u => (u.Version, Changes: new UpgradeBuilder(u.Upgrade)))
+                .ToList();
+
+            foreach (var (newVersion, changes) in pending)
+            {
+                await ExecuteChangesAsync(app, changes, version, newVersion, cancellationToken)
+                    .ConfigureAwait(false);
+                version = newVersion;
+            }
+        }
+
+        /// <inheritdoc cref="ISchemaManager.DowngradeDatabaseAsync"/>
+        public async Task DowngradeDatabaseAsync(string app, IEnumerable<DbUpgrade> upgrades, int toVersion,
+            CancellationToken cancellationToken = default)
+        {
+            CheckApp(app);
+            var allUpgrades = GetUpgradesInOrder(upgrades);
+            if (toVersion < 0) throw new ArgumentOutOfRangeException(nameof(toVersion));
+            if (Agent.IsTransactionInProgress) throw new InvalidOperationException(
+                "Cannot downgrade a database while a transaction is in progress.");
+
+            var version = await GetDatabaseVersionAsync(app, cancellationToken)
+                .ConfigureAwait(false)
+                ?? throw new InvalidOperationException($"The database does not have a version of {app}.");
+
+            if (version > allUpgrades.Count) throw new InvalidOperationException(
+                $"The database of {app} has version {version}, but this app only knows version {allUpgrades.Count}.");
+            if (version < toVersion) throw new InvalidOperationException(
+                $"The database of {app} has version {version}, which is lower than {toVersion}.");
+
+            // all of them are described before the first one is executed, so that a mistake is found before any change
+            var pending = allUpgrades.Where(u => u.Version > toVersion && u.Version <= version)
+                .OrderByDescending(u => u.Version)
+                .Select(u => (u.Version, Changes: new UpgradeBuilder(u.Downgrade)))
+                .ToList();
+
+            foreach (var (oldVersion, changes) in pending)
+            {
+                await ExecuteChangesAsync(app, changes, oldVersion, oldVersion - 1, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        private async Task CreateTablesAsync(string app, Schema schema, int version, CancellationToken ct)
+        {
+            var errors = schema.GetDataErrorsString();
+            if (!errors.IsNullOrWhiteSpace()) throw new ArgumentException(errors, nameof(schema));
+            if (!schema.AllIndexesUnique()) schema.SetSafeIndexNames();
+
+            // includes the version table and the tables of the other apps
+            var actualSchema = await GetDbSchemaAsync(ct)
+                .ConfigureAwait(false);
+            var existing = schema.Tables.FirstOrDefault(n => actualSchema.Tables.Any(a => a.Name.EqualsByConvention(n.Name)));
+            if (null != existing) throw new InvalidOperationException($"Table {existing.Name} of {app} already exists.");
+
+            var statements = schema.GetTablesInCreateOrder()
+                .SelectMany(GetCreateTableStatements)
+                .ToList();
+            statements.Add(GetVersionStatement(app, null, version));
+
+            await ExecuteUpgradeAsync(statements.ToArray())
+                .ConfigureAwait(false);
+        }
+
+        private async Task ExecuteChangesAsync(string app, UpgradeBuilder changes, int? version, int newVersion,
+            CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            // read again for every version, because the previous one could have changed the structure by an SQL statement
+            var schema = await GetDbSchemaAsync(ct)
+                .ConfigureAwait(false);
+            schema.Tables.Remove(FindVersionTable(schema));
+
+            List<string> statements;
+            try
+            {
+                statements = changes.GetStatements(this, schema);
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw new InvalidOperationException(
+                    $"Cannot change the database of {app} to version {newVersion}: {ex.Message}", ex);
+            }
+            statements.Add(GetVersionStatement(app, version, newVersion));
+
+            await ExecuteUpgradeAsync(statements.ToArray())
+                .ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Gets the text of a statement from the SQL dictionary of the agent.
+        /// </summary>
+        /// <param name="token">a token of the statement</param>
+        internal string GetSqlStatement(string token)
+        {
+            return Agent.GetSqlQuery(token);
+        }
+
+        private static List<DbUpgrade> GetUpgradesInOrder(IEnumerable<DbUpgrade> upgrades)
+        {
+            var result = (upgrades ?? throw new ArgumentNullException(nameof(upgrades)))
+                .OrderBy(u => u.Version).ToList();
+
+            for (int i = 0; i < result.Count; i++)
+            {
+                if (result[i].Version != i + 1) throw new ArgumentException(
+                    $"The versions have to be 1, 2, 3 etc., but {result[i].GetType().Name} has version"
+                    + $" {result[i].Version} instead of {i + 1}.", nameof(upgrades));
+            }
+
+            return result;
+        }
+
+        private static TableSchema GetVersionTable()
+        {
+            return SchemaFactory.Table(VersionTableName)
+                .Field("app").VarChar(100).PrimaryKey()
+                .Field("version").Integer()
+                .Table;
+        }
+
+        private static TableSchema FindVersionTable(Schema schema)
+        {
+            return schema.Tables.FirstOrDefault(t => t.Name.EqualsByConvention(VersionTableName));
+        }
+
+        /// <summary>
+        /// The id is written into the statements, therefore only harmless characters are allowed.
+        /// </summary>
+        private static void CheckApp(string app)
+        {
+            if (app.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(app));
+            if (app.Length > 100 || app.Any(c => !char.IsLetterOrDigit(c) && c != '.' && c != '_' && c != '-'))
+                throw new ArgumentException($"{app} is not a valid app id: only letters, digits, '.', '_' and '-'"
+                    + " are allowed, and at most 100 characters.", nameof(app));
+        }
+
+        #endregion
+
+        #region Statements Of The Engine
+
+        // Not abstract, so that an engine without support for upgrades by code still works.
+
+        private NotSupportedException UpgradesNotSupported() => new NotSupportedException(
+            $"{GetType().Name} does not support upgrades by code.");
+
+        /// <summary>
+        /// Gets a query that returns the version of an app, i.e. one column and no rows if the app does not have a version yet.
+        /// </summary>
+        /// <param name="app">an id of the app; it only contains letters, digits, '.', '_' and '-'</param>
+        protected virtual string GetSelectVersionStatement(string app)
+            => $"SELECT version FROM {VersionTableName} WHERE app = '{app}';";
+
+        /// <summary>
+        /// Gets a statement that writes the version of an app.
+        /// </summary>
+        /// <param name="app">an id of the app; it only contains letters, digits, '.', '_' and '-'</param>
+        /// <param name="version">a current version; null if the app does not have a version yet</param>
+        /// <param name="newVersion">a version to write</param>
+        protected virtual string GetVersionStatement(string app, int? version, int newVersion)
+            => null == version
+                ? $"INSERT INTO {VersionTableName}(app, version) VALUES('{app}', {newVersion});"
+                : $"UPDATE {VersionTableName} SET version = {newVersion} WHERE app = '{app}';";
+
+        /// <summary>
+        /// Executes the statements of one version, incl. the one that writes the version. Should be overridden if the database
+        /// can execute them in one transaction.
+        /// </summary>
+        /// <param name="statements">statements to execute</param>
+        protected virtual Task ExecuteUpgradeAsync(string[] statements) => Agent.ExecuteCommandBatchAsync(statements);
+
+        /// <summary>
+        /// Gets statements that create a table with its indexes.
+        /// </summary>
+        /// <param name="table">a new table</param>
+        protected internal virtual List<string> GetCreateTableStatements(TableSchema table)
+            => throw UpgradesNotSupported();
+
+        /// <summary>
+        /// Gets statements that drop a table.
+        /// </summary>
+        /// <param name="table">the table as it is before the change</param>
+        protected internal virtual List<string> GetDropTableStatements(TableSchema table)
+            => throw UpgradesNotSupported();
+
+        /// <summary>
+        /// Gets statements that rename a table.
+        /// </summary>
+        /// <param name="table">the table as it is before the change</param>
+        /// <param name="newName">a new name of the table</param>
+        protected internal virtual List<string> GetRenameTableStatements(TableSchema table, string newName)
+            => throw UpgradesNotSupported();
+
+        /// <summary>
+        /// Gets statements that add a field with its index.
+        /// </summary>
+        /// <param name="table">the table as it is before the change</param>
+        /// <param name="newField">a new field</param>
+        protected internal virtual List<string> GetAddFieldStatements(TableSchema table, FieldSchema newField)
+            => throw UpgradesNotSupported();
+
+        /// <summary>
+        /// Gets statements that change the definition of a field; its name and its index stay the same.
+        /// </summary>
+        /// <param name="table">the table as it is before the change</param>
+        /// <param name="field">the field as it is before the change</param>
+        /// <param name="newField">the field as it should be after the change</param>
+        protected internal virtual List<string> GetAlterFieldStatements(TableSchema table, FieldSchema field, FieldSchema newField)
+            => throw UpgradesNotSupported();
+
+        /// <summary>
+        /// Gets statements that drop a field with its index.
+        /// </summary>
+        /// <param name="table">the table as it is before the change</param>
+        /// <param name="field">the field as it is before the change</param>
+        protected internal virtual List<string> GetDropFieldStatements(TableSchema table, FieldSchema field)
+            => throw UpgradesNotSupported();
+
+        /// <summary>
+        /// Gets statements that rename a field.
+        /// </summary>
+        /// <param name="table">the table as it is before the change</param>
+        /// <param name="field">the field as it is before the change</param>
+        /// <param name="newName">a new name of the field</param>
+        protected internal virtual List<string> GetRenameFieldStatements(TableSchema table, FieldSchema field, string newName)
+            => throw UpgradesNotSupported();
+
+        /// <summary>
+        /// Gets statements that add an index or a foreign key to a field.
+        /// </summary>
+        /// <param name="table">the table as it is before the change</param>
+        /// <param name="newField">the field with its new index</param>
+        protected internal virtual List<string> GetAddIndexStatements(TableSchema table, FieldSchema newField)
+            => throw UpgradesNotSupported();
+
+        /// <summary>
+        /// Gets statements that drop the index or the foreign key of a field.
+        /// </summary>
+        /// <param name="table">the table as it is before the change</param>
+        /// <param name="field">the field as it is before the change</param>
+        protected internal virtual List<string> GetDropIndexStatements(TableSchema table, FieldSchema field)
+            => throw UpgradesNotSupported();
+
+        #endregion
+
         #region Database Cloning Methods
 
         /// <inheritdoc cref="ISchemaManager.CloneDatabaseAsync"/>
@@ -209,6 +528,10 @@ namespace A5Soft.DAL.Core.DbSchema
             var agent = Agent as AdoNetAgentBase ?? throw new NotSupportedException(
                 $"{GetType().Name} should override CopyData, because its agent does not inherit AdoNetAgentBase.");
 
+            // reading a large table could take longer than any other query
+            agent = (AdoNetAgentBase)agent.GetCopy();
+            agent.QueryTimeOut = 0;
+
             // referenced tables first, because not all the databases can switch off foreign keys
             var tables = schema.GetTablesInCreateOrder();
 
@@ -221,7 +544,7 @@ namespace A5Soft.DAL.Core.DbSchema
                 foreach (var table in tables)
                 {
                     var count = await agent.FetchUsingConnectionAsync(connection,
-                        $"SELECT COUNT(*) FROM {table.Name.ToConventional(Agent)}", ct)
+                        GetSelectRowCountStatement(table), ct)
                         .ConfigureAwait(false);
                     totalRowCount += count.Rows[0].GetInt64(0);
                     if (CloneCanceled(progress, ct)) return;
@@ -230,16 +553,24 @@ namespace A5Soft.DAL.Core.DbSchema
                 long currentRow = 0;
                 foreach (var table in tables)
                 {
-                    var fields = string.Join(", ", table.Fields.Select(f => f.Name.ToConventional(Agent)));
                     var currentProgress = totalRowCount > 0 ? (int)(100 * currentRow / totalRowCount) : 0;
 
-                    using (var command = agent.CreateCommand(connection, null,
-                        $"SELECT {fields} FROM {table.Name.ToConventional(Agent)}", null))
-                    using (var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false))
+                    var statement = GetSelectRowsStatement(table);
+
+                    try
                     {
-                        currentRow = await CallInsertTableDataAsync(targetManager, table, reader, totalRowCount,
-                            currentRow, currentProgress, progress, ct)
-                            .ConfigureAwait(false);
+                        using (var command = agent.CreateCommand(connection, null, statement, null))
+                        using (var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false))
+                        {
+                            currentRow = await CallInsertTableDataAsync(targetManager, table, reader, totalRowCount,
+                                currentRow, currentProgress, progress, ct)
+                                .ConfigureAwait(false);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        agent.ThrowIfSqlException(ex, statement);
+                        throw;
                     }
 
                     if (currentRow < 0) return;
@@ -295,23 +626,28 @@ namespace A5Soft.DAL.Core.DbSchema
             var prefix = (Agent as AdoNetAgentBase)?.ParameterPrefix ?? throw new NotSupportedException(
                 $"{GetType().Name} should override InsertTableDataAsync, because its agent does not inherit AdoNetAgentBase.");
 
-            var names = Enumerable.Range(0, table.Fields.Count)
-                .Select(GetParameterName)
-                .ToArray();
-            var statement = $"INSERT INTO {table.Name.ToConventional(Agent)}"
-                + $"({string.Join(", ", table.Fields.Select(f => f.Name.ToConventional(Agent)))})"
-                + $" VALUES({string.Join(", ", names.Select(n => prefix + n))})";
+            var values = new List<object>(); // of all the rows that are not inserted yet
+            var rowCount = 0;
+            var size = 0L;
+            string[] names = null;
+            string statement = null;
 
-            while (reader.Read())
+            async Task InsertAsync()
             {
-                var parameters = names.Select((n, i) => SqlParam.Create(n, reader.GetValue(i)))
-                    .ToArray();
-                await Agent.ExecuteCommandRawAsync(statement, parameters)
+                // the same for all the inserts, except for the last one or those with large values
+                if (names?.Length != values.Count)
+                {
+                    names = Enumerable.Range(0, values.Count).Select(i => $"P{i}").ToArray();
+                    statement = GetInsertRowsStatement(table, names.Select(n => prefix + n).ToArray());
+                }
+
+                await Agent.ExecuteCommandRawAsync(statement, values.Select((v, i) => SqlParam.Create(names[i], v)).ToArray())
                     .ConfigureAwait(false);
 
-                if (CloneCanceled(progress, ct)) return -1;
-
-                currentRow += 1;
+                currentRow += rowCount;
+                values.Clear();
+                rowCount = 0;
+                size = 0;
 
                 var newProgress = totalRowCount > 0 ? (int)(100 * currentRow / totalRowCount) : 0;
                 if (newProgress > currentProgress)
@@ -321,8 +657,80 @@ namespace A5Soft.DAL.Core.DbSchema
                 }
             }
 
+            while (reader.Read())
+            {
+                var row = new object[table.Fields.Count];
+                var rowSize = 0L;
+                for (int i = 0; i < row.Length; i++)
+                {
+                    row[i] = reader.GetValue(i);
+                    // a field of type Time; as a TimeSpan it would be saved as ticks
+                    if (row[i] is TimeSpan time) row[i] =
+                        $"{(time < TimeSpan.Zero ? "-" : "")}{Math.Floor(Math.Abs(time.TotalHours))}:{time:mm\\:ss}";
+                    rowSize += (row[i] as string)?.Length ?? (row[i] as byte[])?.Length ?? 0;
+                }
+
+                // a row with a large value goes alone, because databases limit the size of a statement
+                if (rowCount > 0 && (rowCount >= RowsPerInsert || size + rowSize > MaxInsertSize))
+                {
+                    await InsertAsync().ConfigureAwait(false);
+                    if (CloneCanceled(progress, ct)) return -1;
+                }
+
+                values.AddRange(row);
+                rowCount += 1;
+                size += rowSize;
+            }
+
+            if (rowCount > 0) await InsertAsync().ConfigureAwait(false);
+            if (CloneCanceled(progress, ct)) return -1;
+
             return currentRow;
         }
+
+        /// <summary>
+        /// Total length of the texts and the binary data in a single insert statement, unless a single row is larger.
+        /// </summary>
+        private const int MaxInsertSize = 500000;
+
+        /// <summary>
+        /// Gets a number of rows to insert by a single statement when cloning a database. Override it, if the database
+        /// supports more than one, which is a lot faster.
+        /// </summary>
+        protected virtual int RowsPerInsert => 1;
+
+        /// <summary>
+        /// Gets a query for the number of rows in the table. Used to clone a database.
+        /// </summary>
+        /// <param name="table">a schema of the table</param>
+        protected virtual string GetSelectRowCountStatement(TableSchema table)
+            => $"SELECT COUNT(*) FROM {QuoteName(table.Name)}";
+
+        /// <summary>
+        /// Gets a query for all the rows of the table. Used to clone a database.
+        /// </summary>
+        /// <param name="table">a schema of the table; the fields should be selected in the same order</param>
+        protected virtual string GetSelectRowsStatement(TableSchema table)
+            => $"SELECT {string.Join(", ", table.Fields.Select(f => QuoteName(f.Name)))} FROM {QuoteName(table.Name)}";
+
+        /// <summary>
+        /// Gets a statement that inserts one or more rows, see <see cref="RowsPerInsert"/>. Used to clone a database.
+        /// </summary>
+        /// <param name="table">a schema of the table</param>
+        /// <param name="parameters">parameters (including the prefix) for all the fields of the first row,
+        /// then for those of the second one etc.</param>
+        protected virtual string GetInsertRowsStatement(TableSchema table, string[] parameters)
+        {
+            var fieldCount = table.Fields.Count;
+            var rows = Enumerable.Range(0, parameters.Length / fieldCount)
+                .Select(r => $"({string.Join(", ", parameters, r * fieldCount, fieldCount)})");
+
+            return $"INSERT INTO {QuoteName(table.Name)}({string.Join(", ", table.Fields.Select(f => QuoteName(f.Name)))})"
+                + $" VALUES{string.Join(", ", rows)}";
+        }
+
+        private string QuoteName(string name)
+            => (Agent as AdoNetAgentBase)?.QuoteName(name) ?? name.ToConventional(Agent);
 
         private static readonly string[] ParamLetters = new string[]{"A", "B", "C", "D", "E",
             "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "Q", "P", "R", "S", "T", "U", "V", "Z", "W"};
@@ -363,6 +771,5 @@ namespace A5Soft.DAL.Core.DbSchema
         }
 
         #endregion
-
     }
 }

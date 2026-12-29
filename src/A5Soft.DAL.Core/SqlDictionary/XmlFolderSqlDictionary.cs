@@ -72,11 +72,10 @@ namespace A5Soft.DAL.Core.SqlDictionary
             }
 
             if (!_tokenDictionary.TryGetValue(sqlAgent.SqlImplementationId, out var dictionaryForSqlAgent))
-                throw new InvalidOperationException(string.Format(
-                    Properties.Resources.SqlDictionaryNotAvailableException, sqlAgent.Name));
+                throw new InvalidOperationException($"SQL query dictionary is not available for SQL implementation {sqlAgent.Name}.");
 
             if (!dictionaryForSqlAgent.TryGetValue(token.Trim(), out var result)) throw new InvalidOperationException(
-                string.Format(Properties.Resources.SqlDictionary_UnknownSqlQueryToken, token));
+                $"SQL query token {token} is unknown.");
 
             return result;
         }
@@ -101,8 +100,7 @@ namespace A5Soft.DAL.Core.SqlDictionary
                 }
                 catch (InvalidDataException ex)
                 {
-                    throw new InvalidDataException(string.Format(Properties.Resources.DuplicateTokensInRepositoryException,
-                        filePath, ex.Message));
+                    throw new InvalidDataException($"Duplicate tokens in SqlRepository file '{filePath}'. {ex.Message}");
                 }
             }
 

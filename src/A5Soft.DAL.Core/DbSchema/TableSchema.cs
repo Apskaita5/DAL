@@ -79,14 +79,12 @@ namespace A5Soft.DAL.Core.DbSchema
         {
             var result = new Dictionary<string, List<string>>();
 
-            if (_name.IsNullOrWhiteSpace()) AddError(result, nameof(Name), 
-                Properties.Resources.DbTableSchema_TableNameNull);
+            if (_name.IsNullOrWhiteSpace()) AddError(result, nameof(Name), "Table name is not specified.");
 
-            if (_name.IndexOf(" ", StringComparison.OrdinalIgnoreCase) >= 0) AddError(result, nameof(Name), 
-                Properties.Resources.DbTableSchema_TableNameContainsEmptySpaces);
+            if (_name.IndexOf(" ", StringComparison.OrdinalIgnoreCase) >= 0) AddError(result, nameof(Name),
+                "Table name cannot have blank spaces.");
 
-            if (null == _fields || _fields.Count < 1) AddError(result, nameof(Fields), 
-                Properties.Resources.DbTableSchema_FieldListEmpty);
+            if (null == _fields || _fields.Count < 1) AddError(result, nameof(Fields), "Table has no fields.");
 
             return result;
         }
@@ -117,14 +115,14 @@ namespace A5Soft.DAL.Core.DbSchema
 
             if (dict.Any())
             {
-                result.Add(string.Format(Properties.Resources.DbTableSchema_ErrorStringHeader, _name));
+                result.Add($"Data errors for table {_name}:");
                 result.AddRange(dict.SelectMany(entry => entry.Value));
             }
 
             if (childrenErrors.Any())
             {
                 if (result.Any()) result.Add(string.Empty);
-                result.Add(string.Format(Properties.Resources.DbTableSchema_ErrorStringFieldsHeader, _name));
+                result.Add($"Data errors for table {_name} fields:");
                 result.AddRange(childrenErrors);
             }
 

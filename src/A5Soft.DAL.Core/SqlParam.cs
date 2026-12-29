@@ -65,6 +65,11 @@ namespace A5Soft.DAL.Core
                 if (sqlAgent.GuidStoredAsBlob) return ((Guid)Value).ToByteArray();
                 else return ((Guid)Value).ToString("N");
             }
+            // some providers save char as a number and DateTimeOffset as a text that cannot be read
+            else if (ValueType == typeof(char)) return Value.ToString();
+            else if (ValueType == typeof(DateTimeOffset)) return ((DateTimeOffset)Value).UtcDateTime;
+            // not every database has a type for a duration, and the existing ones have different limits
+            else if (ValueType == typeof(TimeSpan)) return ((TimeSpan)Value).Ticks;
 
             return Value;
         }
@@ -81,7 +86,6 @@ namespace A5Soft.DAL.Core
                 case null: return "NULL";
                 case Enum enumVal: return enumVal.ToString("D");
                 case DateTime date: return date.ToString(DateTimeFormat, CultureInfo.InvariantCulture);
-                case DateTimeOffset date: return date.UtcDateTime.ToString(DateTimeFormat, CultureInfo.InvariantCulture);
                 case byte[] bytes: return $"X'{BitConverter.ToString(bytes).Replace("-", string.Empty)}'";
                 case object value: return Convert.ToString(value, CultureInfo.InvariantCulture);
             }

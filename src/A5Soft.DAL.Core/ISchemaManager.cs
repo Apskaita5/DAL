@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using A5Soft.DAL.Core.DbSchema;
+using A5Soft.DAL.Core.DbSchema.Fluent;
 
 namespace A5Soft.DAL.Core
 {
@@ -69,6 +70,53 @@ namespace A5Soft.DAL.Core
         Task DropDatabaseAsync();
 
         /// <summary>
+        /// Gets the version of the database for an app (or a plugin), see <see cref="UpgradeDatabaseAsync"/>.
+        /// </summary>
+        /// <param name="app">an id of the app (or the plugin)</param>
+        /// <param name="cancellationToken">a cancellation token (if any)</param>
+        /// <returns>null if the database does not exist, is empty or is not used by the app yet</returns>
+        /// <exception cref="InvalidOperationException">The database was not created by UpgradeDatabaseAsync.</exception>
+        Task<int?> GetDatabaseVersionAsync(string app, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Creates a database or upgrades it to the latest version by code.
+        /// </summary>
+        /// <param name="app">an id of the app; if there are plugins, call the method for the app first
+        /// and then for every plugin with the id, the upgrades and the schema of the plugin</param>
+        /// <param name="upgrades">all the upgrades, i.e. the versions 1, 2, 3 etc.</param>
+        /// <param name="newDatabaseSchema">the current structure, see the remarks</param>
+        /// <param name="cancellationToken">a cancellation token (if any)</param>
+        /// <remarks>
+        /// <para>There are two ways to create the tables. They are mutually exclusive: choose one of them for the first version
+        /// of the app (or the plugin) and never change it.</para>
+        /// <para>1. Without newDatabaseSchema: all the upgrades are executed, i.e. version 1 creates the first tables.</para>
+        /// <para>2. With newDatabaseSchema: a new database is created from it and gets the latest version. The upgrades are only
+        /// executed for the existing databases, i.e. version 1 is the first change after the first release, and a database
+        /// without any upgrades has version 0. Every change has to be made in both places.</para>
+        /// <para>A database that is upgraded by code cannot be upgraded by <see cref="InitDatabaseAsync"/>, and vice versa.</para>
+        /// <para>Not all the databases can roll back changes of the structure (e.g. MySql cannot). If an upgrade fails there,
+        /// a part of it remains. Therefore make a backup and keep the upgrades small. The app has to make sure that only one
+        /// instance upgrades the database at a time.</para>
+        /// </remarks>
+        /// <exception cref="InvalidOperationException">The database is newer than the app, or it was not created by this
+        /// method, or an upgrade does not match the actual structure.</exception>
+        /// <exception cref="NotSupportedException">The engine does not support upgrades by code.</exception>
+        Task UpgradeDatabaseAsync(string app, IEnumerable<DbUpgrade> upgrades, Schema newDatabaseSchema = null,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Downgrades a database that was created by <see cref="UpgradeDatabaseAsync"/>. It has to be done by the newer app,
+        /// because the older one does not know the changes.
+        /// </summary>
+        /// <param name="app">an id of the app (or the plugin)</param>
+        /// <param name="upgrades">all the upgrades, i.e. the versions 1, 2, 3 etc.</param>
+        /// <param name="toVersion">a version to downgrade to</param>
+        /// <param name="cancellationToken">a cancellation token (if any)</param>
+        /// <exception cref="NotSupportedException">One of the versions cannot be downgraded; nothing is changed.</exception>
+        Task DowngradeDatabaseAsync(string app, IEnumerable<DbUpgrade> upgrades, int toVersion,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Creates a clone of the database using another SqlAgent.
         /// </summary>
         /// <param name="cloneManager">an SQL schema manager to use when creating clone database</param>
@@ -78,6 +126,5 @@ namespace A5Soft.DAL.Core
         /// <param name="progress">a progress callback (if any)</param>
         Task CloneDatabaseAsync(SchemaManagerBase cloneManager, Schema schemaToUse,
             IProgress<CloneProgressArgs> progress = null, CancellationToken ct = default);
-
     }
 }

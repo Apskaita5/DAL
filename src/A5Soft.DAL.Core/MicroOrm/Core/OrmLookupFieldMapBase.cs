@@ -33,6 +33,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             DbFieldName = dbFieldName?.Trim() ?? string.Empty;
             PropName = propName.Trim();
+            Alias = PropName;
             PersistenceType = persistenceType;
             UpdateScope = updateScope;
         }
@@ -66,6 +67,16 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// (c) <see cref="OrmIdentityMapBase{T}.ScopeIsFlag"/> should be set to true.
         /// </summary>
         public int? UpdateScope { get; }
+
+        /// <summary>
+        /// Gets or sets a name of the query result column that contains the value; the name of the property by default.
+        /// </summary>
+        internal string Alias { get; set; }
+
+        /// <summary>
+        /// Gets or sets a value indicating whether a NULL is an error when the lookup is loaded or saved.
+        /// </summary>
+        internal bool Required { get; set; }
 
         #endregion
 
@@ -101,7 +112,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         {
             if (DbFieldName.IsNullOrWhiteSpace()) throw new InvalidOperationException(
                 $"Database field name is not set for the property {PropName} in class {typeof(TEntity).FullName}.");
-            return (DbFieldName, PropName);
+            return (DbFieldName, Alias);
         }
 
         #endregion

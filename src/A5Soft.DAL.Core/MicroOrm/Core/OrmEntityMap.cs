@@ -1,4 +1,5 @@
-﻿using System;
+﻿using A5Soft.DAL.Core.MicroOrm.Fluent;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
@@ -24,6 +25,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         private readonly List<OrmLookupFieldMapBase<T>> _lookupFields;
         private readonly List<IChildMap<T>> _children;
         private readonly List<IChildListQueryMap<T>> _childListQueries;
+        private readonly Action<T> _afterLoad;
         private readonly OrmFieldMapBase<T>[] _readFields;
         private readonly OrmFieldMapBase<T>[] _initFields;
         private readonly OrmLookupFieldMapBase<T>[] _readLookupFields;
@@ -42,24 +44,48 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         {
             var staticFieldsInfo = GetStaticFields(mapType);
 
-            var identityFieldInfo = staticFieldsInfo.FirstOrDefault(f =>
+            var builderFieldInfo = staticFieldsInfo.FirstOrDefault(f => f.FieldType == typeof(EntityMapBuilder<T>));
+            if (null != builderFieldInfo)
+            {
+                var maps = ((EntityMapBuilder<T>)builderFieldInfo.GetValue(null)).Settings.CreateMaps();
+
+                _identity = maps.Identity;
+                _fields = maps.Fields;
+                _lookupFields = maps.LookupFields;
+                _children = maps.Children;
+                _childListQueries = maps.ChildListQueries;
+                _afterLoad = maps.AfterLoad;
+
+                // a forgotten property would silently keep its default value
+                var unmapped = typeof(T).GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                    .Select(p => p.Name)
+                    .Except(_fields.Select(f => f.PropName))
+                    .Except(_lookupFields.Select(f => f.PropName))
+                    .Except(maps.OtherProperties).ToList();
+                if (unmapped.Count > 0) throw new InvalidOperationException(
+                    $"{typeof(T).FullName} has properties that are neither mapped nor ignored: {string.Join(", ", unmapped)}.");
+            }
+            else
+            {
+                var identityFieldInfo = staticFieldsInfo.FirstOrDefault(f =>
                 typeof(OrmIdentityMapBase<T>).IsAssignableFrom(f.FieldType));
-            if (null == identityFieldInfo) throw new NotSupportedException(string.Format(
-                Properties.Resources.MicroOrmIsNotSupportedByTypeException, typeof(T).FullName));
+                if (null == identityFieldInfo) throw new NotSupportedException(
+                    $"Type {typeof(T).FullName} does not support micro ORM functionality.");
 
-            _identity = (OrmIdentityMapBase<T>)identityFieldInfo.GetValue(null);
+                _identity = (OrmIdentityMapBase<T>)identityFieldInfo.GetValue(null);
 
-            _fields = staticFieldsInfo.Where(f => typeof(OrmFieldMapBase<T>).IsAssignableFrom(f.FieldType))
-                .Select(f => (OrmFieldMapBase<T>)f.GetValue(null)).ToList();
-            _lookupFields = staticFieldsInfo.Where(f => typeof(OrmLookupFieldMapBase<T>).IsAssignableFrom(f.FieldType))
-                .Select(f => (OrmLookupFieldMapBase<T>)f.GetValue(null)).ToList();
-            _children = staticFieldsInfo.Where(f => typeof(IChildMap<T>).IsAssignableFrom(f.FieldType))
-                .Select(f => (IChildMap<T>)f.GetValue(null)).ToList();
-            _childListQueries = staticFieldsInfo.Where(f => typeof(IChildListQueryMap<T>).IsAssignableFrom(f.FieldType))
-               .Select(f => (IChildListQueryMap<T>)f.GetValue(null)).ToList();
+                _fields = staticFieldsInfo.Where(f => typeof(OrmFieldMapBase<T>).IsAssignableFrom(f.FieldType))
+                    .Select(f => (OrmFieldMapBase<T>)f.GetValue(null)).ToList();
+                _lookupFields = staticFieldsInfo.Where(f => typeof(OrmLookupFieldMapBase<T>).IsAssignableFrom(f.FieldType))
+                    .Select(f => (OrmLookupFieldMapBase<T>)f.GetValue(null)).ToList();
+                _children = staticFieldsInfo.Where(f => typeof(IChildMap<T>).IsAssignableFrom(f.FieldType))
+                    .Select(f => (IChildMap<T>)f.GetValue(null)).ToList();
+                _childListQueries = staticFieldsInfo.Where(f => typeof(IChildListQueryMap<T>).IsAssignableFrom(f.FieldType))
+                   .Select(f => (IChildListQueryMap<T>)f.GetValue(null)).ToList();
+            }
 
             if (_fields.Count < 1 && _lookupFields.Count < 1) throw new NotSupportedException(
-                string.Format(Properties.Resources.NoFieldMapsForMicroOrmException, typeof(T).FullName));
+                $"Type {typeof(T).FullName} has no micro ORM field mappings.");
 
             _readFields = _fields.Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Read)).ToArray();
             _initFields = _fields.Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Init)).ToArray();
@@ -91,7 +117,6 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                 if (PrimaryKeyUpdateWhereParamName.IsNullOrWhiteSpace()) throw new NotSupportedException(
                     "Failed to resolve UPDATE statement WHERE clause parameter name.");
             }
-
         }
 
 
@@ -310,7 +335,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             if (null == instance) throw new ArgumentNullException(nameof(instance));
 
             var result = _fields.Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Insert)).
-                Select(f => f.GetParam(instance)).ToList();
+                Select(f => f.CheckRequired(f.GetParam(instance))).ToList();
             result.AddRange(_lookupFields.Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Insert)).
                 Select(f => f.GetParam(instance)).ToList());
             if (!_identity.PrimaryKeyAutoIncrement) result.Add(_identity.GetPrimaryKeyParamForInsert(instance));
@@ -414,7 +439,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             result.AddRange(_fields.Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Update)
                     && f.UpdateScope.IsInUpdateScope(scope, _identity.ScopeIsFlag))
-                .Select(f => f.GetParam(instance)));
+                .Select(f => f.CheckRequired(f.GetParam(instance))));
             result.AddRange(_lookupFields.Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Update)
                     && f.UpdateScope.IsInUpdateScope(scope, _identity.ScopeIsFlag))
                 .Select(f => f.GetParam(instance)));
@@ -436,7 +461,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                 ?? throw new ArgumentException(
                     $"{typeof(T).Name}.{propName} does not have a field map with a database field.", nameof(propName));
 
-            return field.GetParamForValue(value);
+            return field.CheckRequired(field.GetParamForValue(value));
         }
 
         /// <summary>
@@ -644,6 +669,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                         result.Add(parentKey, siblings);
                     }
                     siblings.Add(item);
+                    AfterLoad(item);
                 }
             }
             finally
@@ -749,13 +775,26 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         internal async Task LoadChildListsAsync(List<T> instances, string parentQueryToken, SqlParam[] parameters,
             IOrmService service, CancellationToken ct)
         {
-            if (instances.Count < 1) return;
-
             foreach (var childList in _childListQueries)
             {
                 await childList.LoadChildListsAsync(instances, parentQueryToken, parameters, service, ct)
                     .ConfigureAwait(false);
             }
+        }
+
+        /// <summary>
+        /// Calls the method of the map for an instance that is completely loaded (if there is one).
+        /// </summary>
+        /// <param name="instance">a loaded instance</param>
+        internal void AfterLoad(T instance) => _afterLoad?.Invoke(instance);
+
+        /// <summary>
+        /// Calls the method of the map for instances that are completely loaded (if there is one).
+        /// </summary>
+        /// <param name="instances">loaded instances</param>
+        internal void AfterLoad(List<T> instances)
+        {
+            if (null != _afterLoad) instances.ForEach(_afterLoad);
         }
 
         /// <summary>

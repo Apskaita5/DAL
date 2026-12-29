@@ -73,8 +73,8 @@ namespace A5Soft.DAL.Core.DbSchema
             if (!schemas.Any()) throw new ArgumentException("No schemas to aggregate.", nameof(schemas));
 
             var baseCount = schemas.Count(s => s.ExtensionGuid.IsNullOrWhiteSpace());
-            if (baseCount < 1) throw new Exception(Properties.Resources.DbSchema_BaseSchemaNotFound);
-            if (baseCount > 1) throw new Exception(Properties.Resources.DbSchema_MultipleBaseSchemas);
+            if (baseCount < 1) throw new Exception("No base schema found.");
+            if (baseCount > 1) throw new Exception("Multiple base schemas found.");
 
             var baseSchema = schemas.First(s => s.ExtensionGuid.IsNullOrWhiteSpace());
             // just in case
@@ -88,7 +88,7 @@ namespace A5Soft.DAL.Core.DbSchema
             foreach (var schema in schemas.Where(s => !s.ExtensionGuid.IsNullOrWhiteSpace()))
             {
                 if (!Guid.TryParse(schema._extensionGuid, out var currentGuid))
-                    throw new Exception(string.Format(Properties.Resources.DbSchema_InvalidGuidForSchema, schema._description));
+                    throw new Exception($"Invalid Guid for schema: {schema._description}.");
 
                 // tables of the extensions that are not enabled could clash with the others
                 if (null != forExtensions && !forExtensions.Contains(currentGuid)) continue;
@@ -98,9 +98,9 @@ namespace A5Soft.DAL.Core.DbSchema
                 if (clashingTables.Any())
                 {
                     var clashingNames = clashingTables
-                        .Select(t => string.Format(Properties.Resources.DbSchema_TableNameClash,
-                        t.Name, schema._extensionGuid, t.ExtensionGuid.HasValue ? Properties.Resources.DbSchema_Extension
-                            + " " + t.ExtensionGuid.Value.ToString() : Properties.Resources.DbSchema_BaseSchema));
+                        .Select(t => string.Format("Table {0} for extension {1} clashes with a table for {2}.",
+                        t.Name, schema._extensionGuid, t.ExtensionGuid.HasValue ? "extension"
+                            + " " + t.ExtensionGuid.Value.ToString() : "base schema"));
                     throw new Exception(string.Join(Environment.NewLine, clashingNames.ToArray()));
                 }
 
@@ -125,9 +125,9 @@ namespace A5Soft.DAL.Core.DbSchema
             var result = new Dictionary<string, List<string>>();
 
             if (null == _tables || _tables.Count < 1)
-                AddError(result, nameof(Tables), Properties.Resources.DbSchema_TableListEmpty);
+                AddError(result, nameof(Tables), "Database has no tables.");
             if (!_extensionGuid.IsNullOrWhiteSpace() && !Guid.TryParse(_extensionGuid, out _))
-                AddError(result, nameof(ExtensionGuid), Properties.Resources.DbSchema_GuidInvalid);
+                AddError(result, nameof(ExtensionGuid), $"Guid string {_extensionGuid} is invalid.");
 
             return result;
         }
@@ -158,14 +158,14 @@ namespace A5Soft.DAL.Core.DbSchema
 
             if (dict.Any())
             {
-                result.Add(Properties.Resources.DbSchema_ErrorStringHeader);
+                result.Add("Data errors for database:");
                 result.AddRange(dict.SelectMany(entry => entry.Value));
             }
 
             if (childrenErrors.Any())
             {
                 if (result.Count > 0) result.Add(string.Empty);
-                result.Add(Properties.Resources.DbSchema_ErrorStringTablesHeader);
+                result.Add("Data errors for tables:");
                 result.Add(string.Empty);
                 result.AddRange(childrenErrors);
             }

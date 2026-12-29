@@ -46,8 +46,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             _customPocoMaps = customPocoMaps;
 
             if (!Agent.SqlImplementationId.EqualsByConvention(SqlImplementationId))
-                throw new ArgumentException(string.Format(Properties.Resources.SqlAgentAndOrmServiceTypeMismatchException,
-                    Agent.SqlImplementationId, SqlImplementationId), nameof(agent));
+                throw new ArgumentException($"Sql agent implemention id '{Agent.SqlImplementationId}'" +
+                    $" does not match Orm service implementation id '{SqlImplementationId}'.", nameof(agent));
             _lookupResolver = new OrmServiceLookupResolver(this, lookupResolver);
         }
 
@@ -81,6 +81,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             await map.LoadChildren(result, this, cancellationToken).ConfigureAwait(false);
 
+            map.AfterLoad(result);
+
             return result;
         }
 
@@ -97,6 +99,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                 .ConfigureAwait(false);
 
             await map.LoadChildren(result, this, cancellationToken).ConfigureAwait(false);
+
+            map.AfterLoad(result);
 
             return result;
         }
@@ -116,6 +120,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             await map.LoadChildListsAsync(result, null, parameters, this, cancellationToken)
                 .ConfigureAwait(false);
 
+            map.AfterLoad(result);
+
             return result;
         }
 
@@ -133,6 +139,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             await map.LoadChildListsAsync(result, queryToken, parameters, this, cancellationToken)
                 .ConfigureAwait(false);
+
+            map.AfterLoad(result);
 
             return result;
         }
@@ -168,6 +176,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             // ChildListMap and ChildMap: one query per parent
             await map.LoadChildren(result, this, cancellationToken)
                 .ConfigureAwait(false);
+
+            map.AfterLoad(result);
 
             return result;
         }
@@ -428,7 +438,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             var map = GetOrCreateMap<T>();
 
             if (map.InitQueryToken.IsNullOrWhiteSpace()) throw new NotSupportedException(
-                string.Format(Properties.Resources.InitQueryTokenNullException, typeof(T).FullName));
+                $"Initialization query token is not set for type '{typeof(T).FullName}'.");
 
             var reader = await Agent.GetReaderAsync(map.InitQueryToken, parameters, cancellationToken)
                 .ConfigureAwait(false);
@@ -454,7 +464,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             var map = GetOrCreateMap<T>();
 
             if (map.InitQueryToken.IsNullOrWhiteSpace()) throw new NotSupportedException(
-                string.Format(Properties.Resources.InitQueryTokenNullException, typeof(T).FullName));
+                $"Initialization query token is not set for type '{typeof(T).FullName}'.");
 
             return Agent.FetchTableAsync(map.InitQueryToken, parameters, cancellationToken);
         }
@@ -466,7 +476,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             var map = GetOrCreateMap<T>();
 
             if (map.InitQueryToken.IsNullOrWhiteSpace()) throw new NotSupportedException(
-                string.Format(Properties.Resources.InitQueryTokenNullException, typeof(T).FullName));
+                $"Initialization query token is not set for type '{typeof(T).FullName}'.");
 
             return Agent.GetReaderAsync(map.InitQueryToken, parameters, cancellationToken);
         }
@@ -764,7 +774,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <summary>
         /// Gets a name of a table or a field as it is written in an SQL statement (override to quote it).
         /// </summary>
-        protected virtual string GetName(string name) => name.ToConventional(Agent);
+        protected virtual string GetName(string name)
+            => (Agent as AdoNetAgentBase)?.QuoteName(name) ?? name.ToConventional(Agent);
 
         /// <summary>
         /// Gets a column alias, i.e. a name of a property (override to quote it).

@@ -26,6 +26,11 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             $"No {typeof(TRecord).Name} converter method found for type {typeof(TValue).FullName}");
 
         /// <summary>
+        /// Gets a value indicating whether a column value can be read as this type.
+        /// </summary>
+        public static bool IsSupported => null != _method;
+
+        /// <summary>
         /// Gets the method that reads a column value as a delegate.
         /// </summary>
         /// <exception cref="InvalidOperationException">The type is not supported.</exception>

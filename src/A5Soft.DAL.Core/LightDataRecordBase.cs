@@ -183,6 +183,51 @@ namespace A5Soft.DAL.Core
         }
 
         /// <summary>
+        /// Gets the data stored in the column specified as ushort.
+        /// </summary>
+        /// <param name="i">The zero-based index of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt16"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        public ushort GetUInt16(int i)
+        {
+            var value = GetValueForCast(i, true);
+            if (value.TryConvertUInt16(out ushort result)) return result;
+            throw new ConversionException(value, typeof(ushort), i);
+        }
+
+        /// <summary>
+        /// Gets the data stored in the column specified as uint.
+        /// </summary>
+        /// <param name="i">The zero-based index of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt32"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        public uint GetUInt32(int i)
+        {
+            var value = GetValueForCast(i, true);
+            if (value.TryConvertUInt32(out uint result)) return result;
+            throw new ConversionException(value, typeof(uint), i);
+        }
+
+        /// <summary>
+        /// Gets the data stored in the column specified as ulong.
+        /// </summary>
+        /// <param name="i">The zero-based index of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt64"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        public ulong GetUInt64(int i)
+        {
+            var value = GetValueForCast(i, true);
+            if (value.TryConvertUInt64(out ulong result)) return result;
+            throw new ConversionException(value, typeof(ulong), i);
+        }
+
+        /// <summary>
         /// Gets the data stored in the column specified as float.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
@@ -268,6 +313,21 @@ namespace A5Soft.DAL.Core
         public DateTimeOffset GetDateTimeOffset(int i)
         {
             return new DateTimeOffset(DateTime.SpecifyKind(GetDateTime(i), DateTimeKind.Utc));
+        }
+
+        /// <summary>
+        /// Gets the data stored in the column specified as TimeSpan.
+        /// </summary>
+        /// <param name="i">The zero-based index of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertTimeSpan"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        public TimeSpan GetTimeSpan(int i)
+        {
+            var value = GetValueForCast(i, true);
+            if (value.TryConvertTimeSpan(out TimeSpan result)) return result;
+            throw new ConversionException(value, typeof(TimeSpan), i);
         }
 
         /// <summary>
@@ -487,6 +547,80 @@ namespace A5Soft.DAL.Core
         }
 
         /// <summary>
+        /// Gets the data stored in the column specified as ushort.
+        /// </summary>
+        /// <param name="i">The zero-based index of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt16"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        public ushort? GetUInt16Nullable(int i)
+        {
+            var value = GetValueForCast(i, false);
+            if (value.IsNullOrDbNull()) return null;
+            if (value.TryConvertUInt16(out ushort result)) return result;
+            throw new ConversionException(value, typeof(ushort), i);
+        }
+
+        /// <summary>
+        /// Gets the data stored in the column specified as uint.
+        /// </summary>
+        /// <param name="i">The zero-based index of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt32"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        public uint? GetUInt32Nullable(int i)
+        {
+            var value = GetValueForCast(i, false);
+            if (value.IsNullOrDbNull()) return null;
+            if (value.TryConvertUInt32(out uint result)) return result;
+            throw new ConversionException(value, typeof(uint), i);
+        }
+
+        /// <summary>
+        /// Gets the data stored in the column specified as ulong.
+        /// </summary>
+        /// <param name="i">The zero-based index of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt64"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        public ulong? GetUInt64Nullable(int i)
+        {
+            var value = GetValueForCast(i, false);
+            if (value.IsNullOrDbNull()) return null;
+            if (value.TryConvertUInt64(out ulong result)) return result;
+            throw new ConversionException(value, typeof(ulong), i);
+        }
+
+        /// <summary>
+        /// Gets the data stored in the column specified as DateTimeOffset.
+        /// </summary>
+        /// <param name="i">The zero-based index of the column.</param>
+        /// <remarks>Uses <see cref="o:GetDateTimeNullable"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        public DateTimeOffset? GetDateTimeOffsetNullable(int i)
+        {
+            var result = GetDateTimeNullable(i);
+            if (!result.HasValue) return null;
+            return new DateTimeOffset(DateTime.SpecifyKind(result.Value, DateTimeKind.Utc));
+        }
+
+        /// <summary>
+        /// Gets the data stored in the column specified as TimeSpan.
+        /// </summary>
+        /// <param name="i">The zero-based index of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertTimeSpan"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        public TimeSpan? GetTimeSpanNullable(int i)
+        {
+            var value = GetValueForCast(i, false);
+            if (value.IsNullOrDbNull()) return null;
+            if (value.TryConvertTimeSpan(out TimeSpan result)) return result;
+            throw new ConversionException(value, typeof(TimeSpan), i);
+        }
+
+        /// <summary>
         /// Gets the data stored in the column specified as an enumeration of type T. 
         /// </summary>
         /// <typeparam name="T">The type of the enumeration.</typeparam>
@@ -632,6 +766,51 @@ namespace A5Soft.DAL.Core
         }
 
         /// <summary>
+        /// Gets the data stored in the column specified as ushort.
+        /// </summary>
+        /// <param name="columnName">A name of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt16"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        public ushort GetUInt16(string columnName)
+        {
+            var value = GetValueForCast(columnName, true);
+            if (value.TryConvertUInt16(out ushort result)) return result;
+            throw new ConversionException(value, typeof(ushort), columnName);
+        }
+
+        /// <summary>
+        /// Gets the data stored in the column specified as uint.
+        /// </summary>
+        /// <param name="columnName">A name of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt32"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        public uint GetUInt32(string columnName)
+        {
+            var value = GetValueForCast(columnName, true);
+            if (value.TryConvertUInt32(out uint result)) return result;
+            throw new ConversionException(value, typeof(uint), columnName);
+        }
+
+        /// <summary>
+        /// Gets the data stored in the column specified as ulong.
+        /// </summary>
+        /// <param name="columnName">A name of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt64"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        public ulong GetUInt64(string columnName)
+        {
+            var value = GetValueForCast(columnName, true);
+            if (value.TryConvertUInt64(out ulong result)) return result;
+            throw new ConversionException(value, typeof(ulong), columnName);
+        }
+
+        /// <summary>
         /// Gets the data stored in the column specified as float.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
@@ -717,6 +896,21 @@ namespace A5Soft.DAL.Core
         public DateTimeOffset GetDateTimeOffset(string columnName)
         {
             return new DateTimeOffset(DateTime.SpecifyKind(GetDateTime(columnName), DateTimeKind.Utc));
+        }
+
+        /// <summary>
+        /// Gets the data stored in the column specified as TimeSpan.
+        /// </summary>
+        /// <param name="columnName">A name of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertTimeSpan"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        public TimeSpan GetTimeSpan(string columnName)
+        {
+            var value = GetValueForCast(columnName, true);
+            if (value.TryConvertTimeSpan(out TimeSpan result)) return result;
+            throw new ConversionException(value, typeof(TimeSpan), columnName);
         }
 
         /// <summary>
@@ -933,6 +1127,80 @@ namespace A5Soft.DAL.Core
 
             if (TryReadDateTime(value, out DateTime result)) return result;
             throw new ConversionException(value, typeof(DateTime), columnName);
+        }
+
+        /// <summary>
+        /// Gets the data stored in the column specified as ushort.
+        /// </summary>
+        /// <param name="columnName">A name of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt16"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        public ushort? GetUInt16Nullable(string columnName)
+        {
+            var value = GetValueForCast(columnName, false);
+            if (value.IsNullOrDbNull()) return null;
+            if (value.TryConvertUInt16(out ushort result)) return result;
+            throw new ConversionException(value, typeof(ushort), columnName);
+        }
+
+        /// <summary>
+        /// Gets the data stored in the column specified as uint.
+        /// </summary>
+        /// <param name="columnName">A name of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt32"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        public uint? GetUInt32Nullable(string columnName)
+        {
+            var value = GetValueForCast(columnName, false);
+            if (value.IsNullOrDbNull()) return null;
+            if (value.TryConvertUInt32(out uint result)) return result;
+            throw new ConversionException(value, typeof(uint), columnName);
+        }
+
+        /// <summary>
+        /// Gets the data stored in the column specified as ulong.
+        /// </summary>
+        /// <param name="columnName">A name of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt64"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        public ulong? GetUInt64Nullable(string columnName)
+        {
+            var value = GetValueForCast(columnName, false);
+            if (value.IsNullOrDbNull()) return null;
+            if (value.TryConvertUInt64(out ulong result)) return result;
+            throw new ConversionException(value, typeof(ulong), columnName);
+        }
+
+        /// <summary>
+        /// Gets the data stored in the column specified as DateTimeOffset.
+        /// </summary>
+        /// <param name="columnName">A name of the column.</param>
+        /// <remarks>Uses <see cref="o:GetDateTimeNullable"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        public DateTimeOffset? GetDateTimeOffsetNullable(string columnName)
+        {
+            var result = GetDateTimeNullable(columnName);
+            if (!result.HasValue) return null;
+            return new DateTimeOffset(DateTime.SpecifyKind(result.Value, DateTimeKind.Utc));
+        }
+
+        /// <summary>
+        /// Gets the data stored in the column specified as TimeSpan.
+        /// </summary>
+        /// <param name="columnName">A name of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertTimeSpan"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        public TimeSpan? GetTimeSpanNullable(string columnName)
+        {
+            var value = GetValueForCast(columnName, false);
+            if (value.IsNullOrDbNull()) return null;
+            if (value.TryConvertTimeSpan(out TimeSpan result)) return result;
+            throw new ConversionException(value, typeof(TimeSpan), columnName);
         }
 
         /// <summary>

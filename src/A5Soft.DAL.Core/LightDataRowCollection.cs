@@ -57,8 +57,7 @@ namespace A5Soft.DAL.Core
             get
             {
                 if (_list.Count < 1 || index < 0 || (index + 1) > _list.Count)
-                    throw new IndexOutOfRangeException(String.Format(Properties.Resources.LightDataRowCollection_IndexOutOfRowRange,
-                        index.ToString(CultureInfo.InvariantCulture)));
+                    throw new IndexOutOfRangeException($"Index value {index} was out of row list range.");
                 return _list[index];
             }
         }
@@ -103,7 +102,7 @@ namespace A5Soft.DAL.Core
         {
             if (null == row) throw new ArgumentNullException(nameof(row));
             if (!Object.ReferenceEquals(_dataTable, row.Table))
-                throw new ArgumentException(Properties.Resources.LightDataRowCollection_RowBelongsToOtherTable);
+                throw new ArgumentException("The row was created for different table.");
 
             _list.Add(row);
         }
@@ -218,7 +217,7 @@ namespace A5Soft.DAL.Core
         {
             if (index < 0) throw new ArgumentNullException(nameof(index));
             if ((index + 1) > _list.Count)
-                throw new ArgumentException(Properties.Resources.LightDataRowCollection_NoRowAtIndex);
+                throw new ArgumentException("The collection does not have a row at the specified index.");
 
             this.Remove(_list[index]);
         }

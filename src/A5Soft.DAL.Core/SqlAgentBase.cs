@@ -44,7 +44,7 @@ namespace A5Soft.DAL.Core
         public abstract string Wildcart { get; }
 
         /// <inheritdoc cref="ISqlAgent.BaseConnectionString"/>
-        public string BaseConnectionString { get; }
+        public string BaseConnectionString { get; protected set; }
 
         /// <inheritdoc cref="ISqlAgent.CurrentDatabase"/>
         public string CurrentDatabase { get; }
@@ -70,6 +70,9 @@ namespace A5Soft.DAL.Core
 
         /// <inheritdoc cref="ISqlAgent.AllSchemaNamesLowerCased"/>
         public bool AllSchemaNamesLowerCased { get; set; } = true;
+
+        /// <inheritdoc cref="ISqlAgent.SupportsEncryptedDatabases"/>
+        public virtual bool SupportsEncryptedDatabases { get; } = false;
 
         #endregion
 
@@ -128,6 +131,22 @@ namespace A5Soft.DAL.Core
 
         /// <inheritdoc cref="ISqlAgent.DatabaseEmptyAsync"/>
         public abstract Task<bool> DatabaseEmptyAsync(CancellationToken cancellationToken = default);
+
+        /// <inheritdoc cref="ISqlAgent.DatabaseEncryptedAsync"/>
+        public virtual Task<bool> DatabaseEncryptedAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult(false);
+
+        /// <inheritdoc cref="ISqlAgent.AddPasswordAsync"/>
+        public virtual Task AddPasswordAsync(string password) => throw EncryptionNotSupported();
+
+        /// <inheritdoc cref="ISqlAgent.ChangePasswordAsync"/>
+        public virtual Task ChangePasswordAsync(string newPassword) => throw EncryptionNotSupported();
+
+        /// <inheritdoc cref="ISqlAgent.DropPasswordAsync"/>
+        public virtual Task DropPasswordAsync() => throw EncryptionNotSupported();
+
+        private NotSupportedException EncryptionNotSupported() => new NotSupportedException(
+            $"{Name} does not support encryption of a database.");
 
         /// <inheritdoc cref="ISqlAgent.FetchDatabasesAsync"/>
         public abstract Task<List<string>> FetchDatabasesAsync(string pattern = null,
@@ -317,11 +336,11 @@ namespace A5Soft.DAL.Core
         /// <exception cref="Exception">Failed to load file due to duplicate query token.</exception>
         /// <exception cref="InvalidOperationException">SQL dictionary failed to initialize for unknown reason.</exception>
         /// <exception cref="InvalidOperationException">SQL query token is unknown.</exception>
-        protected string GetSqlQuery(string token)
+        public string GetSqlQuery(string token)
         {
             if (token.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(token));
             if (null == _sqlDictionary)
-                throw new InvalidOperationException(Properties.Resources.SqlDictionaryNotConfiguredException);
+                throw new InvalidOperationException("SQL dictionary is not configured.");
             return _sqlDictionary.GetSqlQuery(token, this);
         }
 

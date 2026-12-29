@@ -34,6 +34,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             DbFieldName = dbFieldName?.Trim() ?? string.Empty;
             PropName = propName.Trim();
+            Alias = PropName;
             PersistenceType = persistenceType;
             UpdateScope = updateScope;
         }
@@ -68,6 +69,16 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// </summary>
         public int? UpdateScope { get; }
 
+        /// <summary>
+        /// Gets or sets a name of the query result column that contains the value; the name of the property by default.
+        /// </summary>
+        internal string Alias { get; set; }
+
+        /// <summary>
+        /// Gets or sets a value indicating whether a NULL is an error when the value is loaded or saved.
+        /// </summary>
+        internal bool Required { get; set; }
+
         #endregion
 
         #region Internal Mapping Methods
@@ -85,14 +96,29 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         internal abstract SqlParam GetParamForValue(object value);
 
         /// <summary>
+        /// Checks a parameter before it is saved; an empty text is the same as NULL.
+        /// </summary>
+        /// <param name="param">a parameter that was created by this map</param>
+        internal SqlParam CheckRequired(SqlParam param)
+        {
+            if (Required && (param.Value.IsNullOrDbNull() || param.Value as string == string.Empty))
+                throw new InvalidOperationException(
+                    $"{typeof(T).Name}.{PropName} is required, but it does not have a value.");
+
+            return param;
+        }
+
+        /// <summary>
         /// Sets an instance field value from the query result.
         /// </summary>
         /// <param name="instance">an instance of business object to set the field value for</param>
         /// <param name="row">row that contains query data</param>
         internal void LoadValue(T instance, LightDataRow row)
         {
-            var index = row.GetExistingOrdinal(PropName);
+            var index = row.GetExistingOrdinal(Alias);
             if (ValueType == typeof(string)) EnsureTextColumn(row.Table.Columns[index].DataType, PropName);
+            if (Required && row.IsNull(index)) throw new InvalidOperationException(
+                $"{typeof(T).Name}.{PropName} is required, but it does not have a value.");
 
             try
             {
@@ -122,6 +148,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <param name="index">index of the column that contains the value, see <see cref="GetColumn"/></param>
         internal void LoadValue(T instance, ILightDataReader reader, int index)
         {
+            if (Required && reader.GetValue(index).IsNullOrDbNull()) throw new InvalidOperationException(
+                $"{typeof(T).Name}.{PropName} is required, but it does not have a value.");
             try
             {
                 SetValue(instance, reader, index);
@@ -139,7 +167,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <exception cref="InvalidOperationException">The column type does not match the property type.</exception>
         internal int GetColumn(ILightDataReader reader)
         {
-            var result = reader.GetOrdinal(PropName);
+            var result = reader.GetOrdinal(Alias);
             if (ValueType == typeof(string)) EnsureTextColumn(reader.GetFieldType(result), PropName);
             return result;
         }
@@ -192,7 +220,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         {
             if (DbFieldName.IsNullOrWhiteSpace()) throw new InvalidOperationException(
                 $"Database field name is not set for the property {PropName} in class {typeof(T).FullName}.");
-            return (DbFieldName, PropName);
+            return (DbFieldName, Alias);
         }
 
         #endregion

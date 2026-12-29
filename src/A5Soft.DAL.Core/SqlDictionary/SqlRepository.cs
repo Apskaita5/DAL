@@ -102,7 +102,7 @@ namespace A5Soft.DAL.Core.SqlDictionary
                 if (!item.Token.IsNullOrWhiteSpace())
                 {
                     if (result.ContainsKey(item.Token.Trim())) throw new InvalidDataException(
-                        string.Format(Properties.Resources.CannotConvertToDictionaryException, item.Token));
+                        $"Cannot convert SqlRepository to Dictionary due to duplicate tokens:{item.Token}");
                     result.Add(item.Token.Trim(), item.Query);
                 }
             }
@@ -118,7 +118,7 @@ namespace A5Soft.DAL.Core.SqlDictionary
             foreach (var item in GetDictionary())
             {
                 if (baseDictionary.ContainsKey(item.Key)) throw new InvalidDataException(
-                    string.Format(Properties.Resources.CannotMergeToDictionaryException, item.Key));
+                    $"Cannot merge SqlRepository to Dictionary due to duplicate tokens:{item.Key}.");
                 baseDictionary.Add(item.Key, item.Value);
             }
         }

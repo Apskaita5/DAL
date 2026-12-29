@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
-using A5Soft.DAL.Core.Properties;
 
 namespace A5Soft.DAL.Core.TypeConverters
 {
@@ -793,7 +792,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         {
             if (null == formats || formats.Length < 1) throw new ArgumentNullException(nameof(formats));
             if (formats.Any(f => f.IsNullOrWhiteSpace())) throw new ArgumentException(
-                Resources.TypeConverters_TryConvertDateTime_Empty_Format_Strings, nameof(formats));
+                "Empty format strings are not valid.", nameof(formats));
 
             if (value.IsNullOrDbNull())
             {
@@ -817,6 +816,31 @@ namespace A5Soft.DAL.Core.TypeConverters
                 && TryParseDateTime(strValue, formats, out DateTime dateValue))
             {
                 result = dateValue;
+                return true;
+            }
+
+            result = default;
+            return false;
+        }
+
+        /// <summary>
+        /// Tries to convert (coerce) object value to TimeSpan.
+        /// </summary>
+        /// <param name="value">an object value to convert</param>
+        /// <param name="result">converted value if success</param>
+        /// <remarks>If the underlying value type is numeric, the value is the number of ticks,
+        /// see <see cref="SqlParam.GetValue"/>. TimeSpan is returned as is, e.g. a TIME column of MySql.</remarks>
+        public static bool TryConvertTimeSpan(this object value, out TimeSpan result)
+        {
+            if (value is TimeSpan timeVal)
+            {
+                result = timeVal;
+                return true;
+            }
+
+            if (value.TryConvertInt64Internal(out long ticks))
+            {
+                result = new TimeSpan(ticks);
                 return true;
             }
 
@@ -863,8 +887,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// and parse the string as enum or integer.</remarks>
         public static bool TryConvertEnum<T>(this object value, out T result) where T : struct
         {
-            if (!typeof(T).IsEnum) throw new ArgumentException(string.Format(
-                Properties.Resources.TypeConverters_ValueIsNotEnumeration, typeof(T).FullName));
+            if (!typeof(T).IsEnum) throw new ArgumentException($"Type {typeof(T).FullName} is not an enumeration.");
 
             if (value.IsNullOrDbNull())
             {
@@ -1130,8 +1153,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static T? GetEnumNullable<T>(this object value) where T : struct
         {
-            if (!typeof(T).IsEnum) throw new ArgumentException(string.Format(
-                Properties.Resources.TypeConverters_ValueIsNotEnumeration, typeof(T).FullName));
+            if (!typeof(T).IsEnum) throw new ArgumentException($"Type {typeof(T).FullName} is not an enumeration.");
 
             if (value.IsNullOrDbNull()) return null;
 
@@ -1376,8 +1398,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         public static T GetEnum<T>(this object value) where T : struct
         {
             if (!typeof(T).IsEnum)
-                throw new ArgumentException(string.Format(Properties.Resources.TypeConverters_ValueIsNotEnumeration,
-                    typeof(T).FullName));
+                throw new ArgumentException($"Type {typeof(T).FullName} is not an enumeration.");
 
             return value.GetEnumNullable<T>() ?? throw new ArgumentNullException();
         }

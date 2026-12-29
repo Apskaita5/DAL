@@ -85,6 +85,11 @@ namespace A5Soft.DAL.Core
         bool GuidStoredAsBlob { get; set; }
 
         /// <summary>
+        /// Gets a value indicating whether the sql engine supports encrypted databases.
+        /// </summary>
+        bool SupportsEncryptedDatabases { get; }
+
+        /// <summary>
         /// Gets or sets whether the Guid primary keys that are created by the micro ORM increase in time.
         /// Such keys are inserted into large tables faster, because they are added to the end of the index.
         /// However, a key reveals the time when it was created. By default the keys are random.
@@ -119,6 +124,44 @@ namespace A5Soft.DAL.Core
         Task<bool> DatabaseEmptyAsync(CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// Checks if the <see cref="CurrentDatabase"/> is encrypted, i.e. cannot be opened without a password.
+        /// Does not need the password. Always false for the servers, where the access is controlled by the user account.
+        /// </summary>
+        /// <param name="cancellationToken">a cancellation token (if any)</param>
+        /// <returns>True if the database exists and is encrypted.</returns>
+        Task<bool> DatabaseEncryptedAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Encrypts the <see cref="CurrentDatabase"/>, which is not encrypted yet. This agent uses the password
+        /// from then on, any other agent has to be created again with the new <see cref="BaseConnectionString"/>.
+        /// The database should not be used by anybody else at the time.
+        /// </summary>
+        /// <param name="password">a password to encrypt the database with</param>
+        /// <exception cref="NotSupportedException">The database does not support encryption.</exception>
+        /// <exception cref="InvalidOperationException">The database is encrypted already, does not exist or
+        /// a transaction is in progress.</exception>
+        Task AddPasswordAsync(string password);
+
+        /// <summary>
+        /// Changes the password of the <see cref="CurrentDatabase"/>, see <see cref="AddPasswordAsync"/>.
+        /// The current password is the one in the <see cref="BaseConnectionString"/>.
+        /// </summary>
+        /// <param name="newPassword">a new password</param>
+        /// <exception cref="NotSupportedException">The database does not support encryption.</exception>
+        /// <exception cref="InvalidOperationException">The database is not encrypted or a transaction
+        /// is in progress.</exception>
+        Task ChangePasswordAsync(string newPassword);
+
+        /// <summary>
+        /// Decrypts the <see cref="CurrentDatabase"/>, see <see cref="AddPasswordAsync"/>.
+        /// The current password is the one in the <see cref="BaseConnectionString"/>.
+        /// </summary>
+        /// <exception cref="NotSupportedException">The database does not support encryption.</exception>
+        /// <exception cref="InvalidOperationException">The database is not encrypted or a transaction
+        /// is in progress.</exception>
+        Task DropPasswordAsync();
+
+        /// <summary>
         /// Fetches a list of databases available.
         /// </summary>
         /// <param name="cancellationToken">a cancellation token (if any)</param>
@@ -151,6 +194,13 @@ namespace A5Soft.DAL.Core
         /// </summary>
         /// <returns>an sql server health status</returns>
         Task<HealthCheckResult> GetServerHealthAsync();
+
+        /// <summary>
+        /// Gets an SQL query or statement of the SQL dictionary for this engine.
+        /// </summary>
+        /// <param name="token">a token of the query</param>
+        /// <exception cref="InvalidOperationException">The agent does not have an SQL dictionary.</exception>
+        string GetSqlQuery(string token);
 
         #region Transactions
 
@@ -300,6 +350,5 @@ namespace A5Soft.DAL.Core
         Task ExecuteCommandBatchAsync(string[] statements);
 
         #endregion
-
     }
 }

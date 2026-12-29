@@ -57,8 +57,7 @@ namespace A5Soft.DAL.Core
             get
             {
                 if (_list.Count < 1 || index < 0 || (index + 1) > _list.Count)
-                    throw new IndexOutOfRangeException(String.Format(Properties.Resources.IndexValueOutOfRange,
-                        index.ToString(CultureInfo.InvariantCulture)));
+                    throw new IndexOutOfRangeException($"Index value {index} was out of column list range.");
                 return _list[index];
             }
         }
@@ -80,7 +79,7 @@ namespace A5Soft.DAL.Core
                 return _list[colIndex];
             }
         } 
-        
+
         #endregion
 
         /// <summary>
@@ -161,11 +160,11 @@ namespace A5Soft.DAL.Core
         {
             if (null == column) throw new ArgumentNullException(nameof(column));
             if (this.IsReadOnly)
-                throw new InvalidOperationException(Properties.Resources.LightDataColumnCollection_CannotAddColumnToReadOnlyCollection);
+                throw new InvalidOperationException("Columns cannot be added to a readonly collection. (The collection is readonly when any row is added to the parent table.)");
             if (null != column.Table)
-                throw new ArgumentException(Properties.Resources.LightDataColumnCollection_ColumnAlreadyAdded);
+                throw new ArgumentException("The column already belongs to this collection, or to another collection.");
             if (this.Contains(column.ColumnName))
-                throw new ArgumentException(Properties.Resources.LightDataColumnCollection_ColumnNameAlreadyExists);
+                throw new ArgumentException("The collection already has a column with the specified name. (The comparison is not case-sensitive.)");
 
             column.Table = _dataTable;
 
@@ -276,16 +275,17 @@ namespace A5Soft.DAL.Core
         {
             if (null == columns) throw new ArgumentNullException(nameof(columns));
             if (this.IsReadOnly)
-                throw new InvalidOperationException(Properties.Resources.LightDataColumnCollection_CannotAddColumnToReadOnlyCollection);
+                throw new InvalidOperationException("Columns cannot be added to a readonly collection." +
+                    " (The collection is readonly when any row is added to the parent table.)");
 
             // because all or no columns should be added
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var column in columns)
             {
                 if (null != column.Table)
-                    throw new ArgumentException(Properties.Resources.LightDataColumnCollection_ColumnAlreadyAdded);
+                    throw new ArgumentException("The column already belongs to this collection, or to another collection.");
                 if (this.Contains(column.ColumnName) || !names.Add(column.ColumnName))
-                    throw new ArgumentException(Properties.Resources.LightDataColumnCollection_ColumnNameAlreadyExists);
+                    throw new ArgumentException("The collection already has a column with the specified name. (The comparison is not case-sensitive.)");
             }
 
             foreach (var column in columns)
@@ -333,7 +333,8 @@ namespace A5Soft.DAL.Core
         public void Clear()
         {
             if (this.IsReadOnly)
-                throw new InvalidOperationException(Properties.Resources.LightDataColumnCollection_CannotRemoveColumnFromReadOnlyCollection);
+                throw new InvalidOperationException("Columns cannot be removed from a readonly collection." +
+                    " (The collection is readonly when any row is added to the parent table.)");
             foreach (var column in _list) column.Table = null;
             _list.Clear();
             ResetIndexes();
@@ -375,7 +376,7 @@ namespace A5Soft.DAL.Core
 
             if (null == column) throw new ArgumentNullException(nameof(column));
             if (this.IsReadOnly)
-                throw new InvalidOperationException(Properties.Resources.LightDataColumnCollection_CannotRemoveColumnFromReadOnlyCollection);
+                throw new InvalidOperationException("Columns cannot be removed from a readonly collection. (The collection is readonly when any row is added to the parent table.)");
 
             if (!_list.Remove(column)) return false;
 
@@ -398,7 +399,7 @@ namespace A5Soft.DAL.Core
         public bool Remove(string name)
         {
             var index = IndexOf(name);
-            if (index < 0) throw new ArgumentException(Properties.Resources.LightDataColumnCollection_NoColumnByName);
+            if (index < 0) throw new ArgumentException("The collection does not have a column with the specified name.");
             return this.Remove(_list[index]);
         }
 
@@ -417,7 +418,7 @@ namespace A5Soft.DAL.Core
             if (index < 0) throw new ArgumentNullException(nameof(index));
 
             if ((index + 1) > _list.Count)
-                throw new ArgumentException(Properties.Resources.LightDataColumnCollection_NoColumnByIndex);
+                throw new ArgumentException("The collection does not have a column at the specified index.");
 
             this.Remove(_list[index]);
         }

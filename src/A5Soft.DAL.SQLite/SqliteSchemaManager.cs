@@ -1,36 +1,22 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data;
-using System.Data.SQLite;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using A5Soft.DAL.Core;
 using A5Soft.DAL.Core.DbSchema;
 using A5Soft.DAL.Core.MicroOrm;
+using Microsoft.Data.Sqlite;
 
 namespace A5Soft.DAL.SQLite
 {
     /// <summary>
-    /// Manages SQLite database schema (creates, drops, extracts schema, checks for errors against gauge schema, clones database)
+    /// Manages SQLite database schema (creates, drops, extracts schema, checks for errors against gauge schema,
+    /// upgrades by code, clones database)
     /// </summary>
     public class SqliteSchemaManager : SchemaManagerBase
     {
-
-        /// <summary>
-        /// Gets an id of the concrete SQL implementation, i.e. sqlite.
-        /// The id is used to check for SqlAgent implementation mismatch.
-        /// </summary>
-        public override string SqlImplementationId => Extensions.SqliteImplementationId;
-
-        /// <summary>
-        /// Gets a typed (native) SQLiteAgent.
-        /// </summary>
-        private SqliteAgent MyAgent => (SqliteAgent)Agent;
-
-
         /// <summary>
         /// Creates a new SQLite database schema manager.
         /// </summary>
@@ -38,183 +24,242 @@ namespace A5Soft.DAL.SQLite
         public SqliteSchemaManager(SqliteAgent agent) : base(agent) { }
 
 
+        /// <summary>
+        /// Gets an id of the concrete SQL implementation, i.e. sqlite.
+        /// The id is used to check for SqlAgent implementation mismatch.
+        /// </summary>
+        public override string SqlImplementationId => SqliteAgent.ImplementationId;
+
+
+        #region Create And Drop Database
+
+        /// <summary>
+        /// Gets an SQL script to create a database for the dbSchema specified.
+        /// </summary>
+        /// <param name="schema">the database schema to get the create database script for</param>
+        public override string GetCreateDatabaseSql(Schema schema)
+        {
+            CheckSchema(schema);
+
+            return string.Join(Environment.NewLine, schema.GetTablesInCreateOrder().SelectMany(GetCreateTableStatements));
+        }
+
+        /// <summary>
+        /// Creates a new database.
+        /// </summary>
+        /// <param name="schema">a DbSchema to use for the new database</param>
+        /// <exception cref="ArgumentException">Database schema should contain at least one table.</exception>
+        public override Task CreateDatabaseAsync(Schema schema)
+        {
+            CheckSchema(schema);
+
+            return ExecuteUpgradeAsync(schema.GetTablesInCreateOrder().SelectMany(GetCreateTableStatements).ToArray());
+        }
+
+        /// <inheritdoc />
+        public override async Task InitDatabaseAsync(Schema schema)
+        {
+            CheckSchema(schema);
+
+            if (!await Agent.DatabaseExistsAsync().ConfigureAwait(false)
+                || await Agent.DatabaseEmptyAsync().ConfigureAwait(false))
+            {
+                await CreateDatabaseAsync(schema).ConfigureAwait(false);
+                return;
+            }
+
+            var errors = await GetDbSchemaErrorsAsync(schema).ConfigureAwait(false);
+            var statements = errors.Where(e => e.IsRepairable).SelectMany(e => e.SqlStatementsToRepair).ToArray();
+            if (statements.Length > 0) await ExecuteUpgradeAsync(statements).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Drops (deletes) the database specified.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">Cannot drop database while transaction is in progress.</exception>
+        /// <exception cref="IOException">The specified file is in use.</exception>
+        /// <exception cref="UnauthorizedAccessException">The caller does not have the required permission
+        /// or the path specified a read-only file.</exception>
+        public override Task DropDatabaseAsync()
+        {
+            CheckNoTransaction("drop a database");
+
+            // otherwise the file is in use
+            SqliteConnection.ClearAllPools();
+
+            var path = Agent.CurrentDatabase.Trim();
+            foreach (var file in new[] { path, path + "-journal", path + "-wal", path + "-shm" }) File.Delete(file);
+
+            return Task.CompletedTask;
+        }
+
+        /// <inheritdoc />
+        protected override Task ExecuteUpgradeAsync(string[] statements)
+            => ((SqliteAgent)Agent).ExecuteStructureChangeAsync(statements);
+
+        private static void CheckSchema(Schema schema)
+        {
+            if (null == schema) throw new ArgumentNullException(nameof(schema));
+            if (schema.Tables.Count < 1) throw new ArgumentException(
+                "Database schema should contain at least one table.", nameof(schema));
+            // a name of an index is unique within the database, not only within the table
+            if (!schema.AllIndexesUnique()) schema.SetSafeIndexNames();
+        }
+
+        private void CheckNoTransaction(string action)
+        {
+            if (Agent.IsTransactionInProgress) throw new InvalidOperationException(
+                $"Cannot {action} while a transaction is in progress.");
+        }
+
+        #endregion
+
         #region GetDbSchemaAsync Implementation
 
         /// <summary>
         /// Gets a <see cref="Schema">DbSchema</see> instance (a canonical database description) 
         /// for the current database.
         /// </summary>
-        /// <exception cref="InvalidOperationException">Cannot get schema while a transaction is in progress.</exception>
-        /// <exception cref="InvalidOperationException">Database is not set, cannot get schema.</exception>
+        /// <param name="cancellationToken">a cancellation token (if any)</param>
+        /// <remarks>Views, as well as indexes and foreign keys that consist of several fields, are not included,
+        /// because a schema cannot describe them.</remarks>
         public override async Task<Schema> GetDbSchemaAsync(CancellationToken cancellationToken = default)
         {
-            if (Agent.IsTransactionInProgress) throw new InvalidOperationException(
-                Properties.Resources.DbSchemaExceptionCannotGetInTransaction);
+            CheckNoTransaction("get schema");
 
-            var result = new Schema { Tables = new List<TableSchema>() };
+            var tables = await Agent.FetchTableRawAsync(@"
+                SELECT name AS TABLE_NAME, sql AS CREATE_STATEMENT
+                FROM sqlite_master
+                WHERE type = 'table' AND name NOT GLOB 'sqlite_*'
+                ORDER BY name", null, cancellationToken)
+                .ConfigureAwait(false);
 
-            var conn = await MyAgent.OpenConnectionAsync().ConfigureAwait(false);
+            var fields = await Agent.FetchTableRawAsync(@"
+                SELECT t.name AS TABLE_NAME, f.name AS FIELD_NAME, f.type AS FIELD_TYPE, f.`notnull` AS NOT_NULL,
+                    f.pk AS IS_PRIMARY
+                FROM sqlite_master t JOIN pragma_table_info(t.name) f
+                WHERE t.type = 'table'
+                ORDER BY t.name, f.cid", null, cancellationToken)
+                .ConfigureAwait(false);
 
-            try
+            // unique first, because only one index per field could be described
+            var indexes = await Agent.FetchTableRawAsync(@"
+                SELECT t.name AS TABLE_NAME, MIN(f.name) AS FIELD_NAME, i.name AS INDEX_NAME, i.`unique` AS IS_UNIQUE
+                FROM sqlite_master t JOIN pragma_index_list(t.name) i JOIN pragma_index_info(i.name) f
+                WHERE t.type = 'table' AND i.origin = 'c' AND i.partial = 0
+                GROUP BY t.name, i.name
+                HAVING COUNT(*) = 1 AND COUNT(f.name) = 1
+                ORDER BY i.`unique` DESC, i.name", null, cancellationToken)
+                .ConfigureAwait(false);
+
+            var foreignKeys = await Agent.FetchTableRawAsync(@"
+                SELECT t.name AS TABLE_NAME, MIN(f.`from`) AS FIELD_NAME, MIN(f.`table`) AS REF_TABLE,
+                    MIN(f.`to`) AS REF_FIELD, MIN(f.on_update) AS UPDATE_RULE, MIN(f.on_delete) AS DELETE_RULE
+                FROM sqlite_master t JOIN pragma_foreign_key_list(t.name) f
+                WHERE t.type = 'table'
+                GROUP BY t.name, f.id
+                HAVING COUNT(*) = 1 AND COUNT(f.`to`) = 1", null, cancellationToken)
+                .ConfigureAwait(false);
+
+            var fieldsByTable = fields.Rows.ToLookup(r => r.GetString("TABLE_NAME"), StringComparer.OrdinalIgnoreCase);
+            var indexesByField = indexes.Rows.ToLookup(GetFieldKey, StringComparer.OrdinalIgnoreCase);
+            var foreignKeysByField = foreignKeys.Rows.ToLookup(GetFieldKey, StringComparer.OrdinalIgnoreCase);
+
+            var result = new Schema { Description = $"DB schema for the SQLite database {Agent.CurrentDatabase}." };
+
+            foreach (var row in tables.Rows)
             {
+                var table = new TableSchema { Name = row.GetString("TABLE_NAME") };
+                var hasAutoincrement = row.GetString("CREATE_STATEMENT")
+                    .ContainsByConvention("PRIMARY KEY AUTOINCREMENT");
 
-                var indexData = await MyAgent.FetchUsingConnectionAsync(conn,
-                    "SELECT name, tbl_name, sql FROM sqlite_master WHERE type='index' AND NOT sql IS NULL;",
-                    cancellationToken).ConfigureAwait(false);
-
-                var tablesData = await MyAgent.FetchUsingConnectionAsync(conn,
-                    "SELECT name, sql FROM sqlite_master WHERE type='table' AND NOT name LIKE 'sqlite_%';",
-                    cancellationToken).ConfigureAwait(false);
-
-                foreach (var row in tablesData.Rows)
+                foreach (var fieldRow in fieldsByTable[table.Name])
                 {
-                    result.Tables.Add(await GetDbTableSchemaAsync(conn, row, indexData, cancellationToken));
+                    var key = GetFieldKey(fieldRow);
+                    table.Fields.Add(GetFieldSchema(fieldRow, hasAutoincrement, indexesByField[key].FirstOrDefault(),
+                        foreignKeysByField[key].FirstOrDefault()));
                 }
-            }
-            finally
-            {
-                conn.CloseAndDispose();
+
+                result.Tables.Add(table);
             }
 
             return result;
         }
 
-        private async Task<TableSchema> GetDbTableSchemaAsync(SQLiteConnection conn, LightDataRow tableStatusRow,
-            LightDataTable indexData, CancellationToken cancellationToken)
+        private static string GetFieldKey(LightDataRow row)
+            => $"{row.GetString("TABLE_NAME")}.{row.GetString("FIELD_NAME")}";
+
+        private static FieldSchema GetFieldSchema(LightDataRow row, bool tableHasAutoincrement, LightDataRow index,
+            LightDataRow foreignKey)
         {
-            var result = new TableSchema
-            {
-                Name = tableStatusRow.GetString(0).Trim(),
-                Fields = new List<FieldSchema>()
-            };
+            // e.g. VARCHAR(50)
+            var nativeType = row.GetString("FIELD_TYPE").Split('(', ')');
+            var isPrimary = row.GetInt32("IS_PRIMARY") > 0;
 
-            var indexes = indexData.Rows.Where(
-                row => row.GetStringOrDefault(1, string.Empty).EqualsByConvention(result.Name)).ToList();
-
-            var foreignKeys = await MyAgent.FetchUsingConnectionAsync(conn, 
-                $"PRAGMA foreign_key_list({result.Name});", cancellationToken)
-                .ConfigureAwait(false);
-
-            var fieldsData = await MyAgent.FetchUsingConnectionAsync(conn, 
-                $"PRAGMA table_info({result.Name});", cancellationToken)
-                .ConfigureAwait(false);
-
-            var createSql = tableStatusRow.GetString(1);
-            createSql = createSql.Replace("[", "").Replace("]", "")
-                .Substring(createSql.IndexOf("(") + 1);
-            createSql = createSql.Substring(0, createSql.Length - 1);
-
-            foreach (var row in fieldsData.Rows)
-            {
-                result.Fields.Add(this.GetDbFieldSchema(row, indexes, foreignKeys,
-                    createSql.Split(new string[] { "," }, StringSplitOptions.RemoveEmptyEntries), result.Name));
-            }
-
-            return result;
-        }
-
-        private FieldSchema GetDbFieldSchema(LightDataRow fieldStatusRow,
-            List<LightDataRow> indexes, LightDataTable foreignKeys, string[] createTableSql,
-            string tableName)
-        {
             var result = new FieldSchema
             {
-                Name = fieldStatusRow.GetString(1).Trim(),
-                NotNull = (fieldStatusRow.GetInt32(3) > 0),
+                Name = row.GetString("FIELD_NAME"),
+                DataType = GetDataType(nativeType[0], GetFieldKey(row)),
+                // not a number for e.g. DECIMAL(10, 2) in a table that was made by hand
+                Length = nativeType.Length > 1 && int.TryParse(nativeType[1], out var length) ? length : 0,
+                NotNull = row.GetInt32("NOT_NULL") > 0,
+                // SQLite does not have unsigned fields
                 Unsigned = false,
-                Description = string.Empty,
+                // only possible for a primary key
+                Autoincrement = isPrimary && tableHasAutoincrement
             };
 
-            result.Autoincrement = createTableSql.Any(line => line.Trim().StartsWith(
-                result.Name + " ", StringComparison.OrdinalIgnoreCase) 
-            && line.ContainsByConvention("AUTOINCREMENT"));
-
-            var rawType = fieldStatusRow.GetString(2).Trim();
-
-            result.DataType = rawType.GetBaseDataType();
-
-            var typeDetails = "";
-            if (rawType.Contains("("))
-                typeDetails = rawType.Substring(rawType.IndexOf("(", StringComparison.Ordinal) + 1,
-                    rawType.IndexOf(")", StringComparison.Ordinal)
-                    - rawType.IndexOf("(", StringComparison.Ordinal) - 1)
-                    .Trim()
-                    .Replace("`", "").Replace("'", "").Replace("\"", "");
-
-            if (!string.IsNullOrEmpty(typeDetails) && (result.DataType == DbDataType.Char
-                || result.DataType == DbDataType.VarChar))
+            if (null != index)
             {
-                result.Length = 255;
-                if (int.TryParse(typeDetails, out int length)) result.Length = length;
+                result.IndexType = index.GetInt32("IS_UNIQUE") > 0 ? IndexType.Unique : IndexType.Simple;
+                result.IndexName = index.GetString("INDEX_NAME");
             }
 
-            if (fieldStatusRow.GetInt32(5) > 0)
+            if (isPrimary) result.IndexType = IndexType.Primary;
+
+            if (null != foreignKey)
             {
-                result.IndexType = IndexType.Primary;
-                if (FindForeignKey(result, tableName, foreignKeys, createTableSql))
-                    result.IndexType = IndexType.ForeignPrimary;
-            }
-            else
-            {
-                if (!FindForeignKey(result, tableName, foreignKeys, createTableSql))
-                {
-                    if (!FindIndex(result, tableName, indexes)) result.IndexType = IndexType.None;
-                }
+                result.IndexType = isPrimary ? IndexType.ForeignPrimary : IndexType.ForeignKey;
+                if (null == index) result.SetSafeIndexName(row.GetString("TABLE_NAME"));
+                result.RefTable = foreignKey.GetString("REF_TABLE");
+                result.RefField = foreignKey.GetString("REF_FIELD");
+                result.OnUpdateForeignKey = GetActionType(foreignKey.GetString("UPDATE_RULE"));
+                result.OnDeleteForeignKey = GetActionType(foreignKey.GetString("DELETE_RULE"));
             }
 
             return result;
         }
 
-        private static bool FindForeignKey(FieldSchema schema, string table,
-            LightDataTable foreignKeys, string[] createTableSql)
+        private static DbDataType GetDataType(string nativeType, string fieldName)
         {
-            var row = foreignKeys.Rows.FirstOrDefault(dr => 
-                dr.GetString(3).EqualsByConvention(schema.Name));
-
-            if (row.IsNull()) return false;
-
-            schema.IndexType = schema.IndexType == IndexType.Primary ? IndexType.ForeignPrimary : IndexType.ForeignKey;
-
-            schema.IndexName = $"{table}_{schema.Name}_fk";
-
-            schema.RefTable = row.GetString(2).Trim();
-            schema.RefField = row.GetString(4).Trim();
-
-            var action = row.GetString(5);
-            if (action.EqualsByConvention(Extensions.NativeActionType_SetNull))
-                schema.OnUpdateForeignKey = ForeignKeyActionType.SetNull;
-            else if (action.EqualsByConvention(Extensions.NativeActionType_Cascade))
-                schema.OnUpdateForeignKey = ForeignKeyActionType.Cascade;
-            else schema.OnUpdateForeignKey = ForeignKeyActionType.Restrict;
-
-            action = row.GetString(6);
-            if (action.EqualsByConvention(Extensions.NativeActionType_SetNull))
-                schema.OnDeleteForeignKey = ForeignKeyActionType.SetNull;
-            else if (action.EqualsByConvention(Extensions.NativeActionType_Cascade))
-                schema.OnDeleteForeignKey = ForeignKeyActionType.Cascade;
-            else schema.OnDeleteForeignKey = ForeignKeyActionType.Restrict;
-
-            return true;
+            switch (nativeType.Trim().ToUpperInvariant())
+            {
+                case "BLOB": return DbDataType.Blob;
+                case "DATE": return DbDataType.Date;
+                case "DATETIME": return DbDataType.DateTime;
+                case "TIME": return DbDataType.Time;
+                case "DECIMAL": return DbDataType.Decimal;
+                case "DOUBLE": return DbDataType.Double;
+                case "FLOAT": return DbDataType.Float;
+                case "REAL": return DbDataType.Real;
+                case "INT":
+                case "INTEGER": return DbDataType.Integer;
+                case "BIGINT": return DbDataType.IntegerBig;
+                case "MEDIUMINT": return DbDataType.IntegerMedium;
+                case "SMALLINT": return DbDataType.IntegerSmall;
+                case "TINYINT": return DbDataType.IntegerTiny;
+                case "TEXT": return DbDataType.Text;
+                case "VARCHAR": return DbDataType.VarChar;
+                default: throw new NotImplementedException(
+                    $"SQLite database data type {nativeType} of the field {fieldName} is unknown.");
+            }
         }
 
-        private static bool FindIndex(FieldSchema schema, string table, List<LightDataRow> indexes)
+        private static ForeignKeyActionType GetActionType(string rule)
         {
-            var row = indexes.FirstOrDefault(dr => dr.GetString(2).ContainsByConvention(
-                $"ON {table.Trim()}({schema.Name.Trim()})"));
-
-            if (row.IsNull()) return false;
-
-            schema.IndexName = row.GetString(0).Trim();
-            if (row.GetString(2).ContainsByConvention("UNIQUE"))
-            {
-                schema.IndexType = IndexType.Unique;
-            }
-            else
-            {
-                schema.IndexType = IndexType.Simple;
-            }
-
-            return true;
+            if (rule.EqualsByConvention("CASCADE")) return ForeignKeyActionType.Cascade;
+            if (rule.EqualsByConvention("SET NULL")) return ForeignKeyActionType.SetNull;
+            return ForeignKeyActionType.Restrict;
         }
 
         #endregion
@@ -227,424 +272,328 @@ namespace A5Soft.DAL.SQLite
         /// </summary>
         /// <param name="gaugeSchema">the gauge schema definition to compare the actualSchema against</param>
         /// <param name="actualSchema">the schema to check for inconsistencies (and repair)</param>
+        /// <remarks>SQLite can only add fields and indexes. For any other change the whole table is replaced,
+        /// therefore all such differences of a table are returned as a single error.</remarks>
         public override List<SchemaError> GetDbSchemaErrors(Schema gaugeSchema, Schema actualSchema)
         {
-            if (gaugeSchema.IsNull()) throw new ArgumentNullException(nameof(gaugeSchema));
-            if (actualSchema.IsNull()) throw new ArgumentNullException(nameof(actualSchema));
-            if (Agent.IsTransactionInProgress) throw new InvalidOperationException(
-                Properties.Resources.DbSchemaErrorsExceptionCannotGetInTransaction);
+            CheckSchema(gaugeSchema);
+            if (null == actualSchema) throw new ArgumentNullException(nameof(actualSchema));
+            CheckNoTransaction("get schema errors");
 
             var result = new List<SchemaError>();
 
-            foreach (var gaugeTable in gaugeSchema.Tables)
+            // referenced tables first
+            foreach (var gaugeTable in gaugeSchema.GetTablesInCreateOrder())
             {
-                var gaugeTableFound = false;
+                var actualTable = actualSchema.Tables.FirstOrDefault(t => t.Name.EqualsByConvention(gaugeTable.Name));
 
-                foreach (var actualTable in actualSchema.Tables)
-                {
-                    if (actualTable.Name.EqualsByConvention(gaugeTable.Name))
-                    {
-                        result.AddRange(GetDbTableSchemaErrors(gaugeTable, actualTable));
-                        gaugeTableFound = true;
-                        break;
-                    }
-                }
-
-                if (!gaugeTableFound)
-                {
-                    result.Add(GetDbSchemaError(SchemaErrorType.TableMissing, string.Format(
-                        Properties.Resources.TableMissingErrorDescription, gaugeTable.Name),
-                        gaugeTable.Name, gaugeTable.GetCreateTableStatements(MyAgent).ToArray()));
-                }
+                if (null == actualTable) result.Add(GetDbSchemaError(SchemaErrorType.TableMissing,
+                    $"Table {gaugeTable.Name} missing.", gaugeTable.Name, GetCreateTableStatements(gaugeTable).ToArray()));
+                else result.AddRange(GetTableErrors(gaugeTable, actualTable));
             }
 
-            foreach (var actualTable in actualSchema.Tables)
+            // referenced tables last
+            foreach (var actualTable in actualSchema.GetTablesInCreateOrder().AsEnumerable().Reverse())
             {
-                var actualTableFound = gaugeSchema.Tables.Any(
-                    gaugeTable => actualTable.Name.EqualsByConvention(gaugeTable.Name));
-
-                if (!actualTableFound)
-                {
-                    result.Add(GetDbSchemaError(SchemaErrorType.TableObsolete, string.Format(
-                        Properties.Resources.TableObsoleteErrorDescription, actualTable.Name),
-                        actualTable.Name, actualTable.GetDropTableStatements(MyAgent).ToArray()));
-                }
+                if (!gaugeSchema.Tables.Any(t => t.Name.EqualsByConvention(actualTable.Name)))
+                    result.Add(GetDbSchemaError(SchemaErrorType.TableObsolete, $"Table {actualTable.Name} is obsolete.",
+                        actualTable.Name, GetDropTableStatements(actualTable).ToArray()));
             }
 
             return result.OrderBy(e => (int)e.ErrorType).ToList();
         }
 
-        private List<SchemaError> GetDbTableSchemaErrors(TableSchema gaugeSchema,
-            TableSchema actualSchema)
+        private List<SchemaError> GetTableErrors(TableSchema gaugeTable, TableSchema actualTable)
         {
             var result = new List<SchemaError>();
+            var reasonsToRebuild = new List<string>();
 
-            foreach (var gaugeField in gaugeSchema.Fields)
+            foreach (var gaugeField in gaugeTable.Fields)
             {
-                var gaugeFieldFound = false;
+                var actualField = actualTable.Fields.FirstOrDefault(f => f.Name.EqualsByConvention(gaugeField.Name));
 
-                foreach (var actualField in actualSchema.Fields)
+                if (null == actualField)
                 {
-                    if (gaugeField.Name.EqualsByConvention(actualField.Name))
-                    {
-                        var schemasMatch = gaugeField.FieldSchemaMatch(actualField);
-                        var indexMatch = gaugeField.FieldIndexMatch(actualField);
-
-                        if (!schemasMatch)
-                        {
-                            result.Add(GetUnrepairableDbSchemaError(SchemaErrorType.FieldDefinitionObsolete,
-                                string.Format(Properties.Resources.FieldObsoleteErrorDescription,
-                                actualSchema.Name, actualField.Name, actualField.GetFieldDefinition(false, MyAgent),
-                                gaugeField.GetFieldDefinition(false, MyAgent)), gaugeSchema.Name, gaugeField.Name));
-                        }
-
-                        if (!indexMatch)
-                        {
-                            if (actualField.IndexType == IndexType.None &&
-                                (gaugeField.IndexType == IndexType.Simple ||
-                                 gaugeField.IndexType == IndexType.Unique))
-                            {
-                                result.Add(GetDbSchemaError(SchemaErrorType.IndexMissing,
-                                    string.Format(Properties.Resources.IndexMissingErrorDescription,
-                                    gaugeField.IndexName, actualSchema.Name, actualField.Name),
-                                    actualSchema.Name, actualField.Name,
-                                    gaugeField.GetAddIndexStatements(actualSchema.Name, MyAgent).ToArray()));
-                            }
-                            else if ((actualField.IndexType == IndexType.Simple &&
-                                gaugeField.IndexType == IndexType.Unique) ||
-                                (actualField.IndexType == IndexType.Unique &&
-                                gaugeField.IndexType == IndexType.Simple))
-                            {
-                                var statements = actualField.GetDropIndexStatements(MyAgent);
-                                statements.AddRange(gaugeField.GetAddIndexStatements(actualSchema.Name, MyAgent));
-                                result.Add(GetDbSchemaError(SchemaErrorType.IndexObsolete,
-                                    string.Format(Properties.Resources.IndexObsoleteErrorDescription,
-                                    gaugeField.IndexName, actualSchema.Name, actualField.Name),
-                                    actualSchema.Name, actualField.Name, statements.ToArray()));
-                            }
-                            else if ((actualField.IndexType == IndexType.Simple ||
-                                      actualField.IndexType == IndexType.Unique) &&
-                                     gaugeField.IndexType == IndexType.None)
-                            {
-                                var statements = actualField.GetDropIndexStatements(MyAgent);
-                                statements.AddRange(gaugeField.GetAddIndexStatements(actualSchema.Name, MyAgent));
-                                result.Add(GetDbSchemaError(SchemaErrorType.IndexObsolete,
-                                    string.Format(Properties.Resources.IndexRedundantErrorDescription,
-                                    gaugeField.IndexName, actualSchema.Name, actualField.Name),
-                                    actualSchema.Name, actualField.Name,
-                                    actualField.GetDropIndexStatements(MyAgent).ToArray()));
-                            }
-                            else
-                            {
-                                result.Add(GetUnrepairableDbSchemaError(SchemaErrorType.IndexObsolete,
-                                    string.Format(Properties.Resources.IndexObsoleteUnreparableErrorDescription,
-                                    gaugeField.IndexName, actualSchema.Name, actualField.Name),
-                                    actualSchema.Name, actualField.Name));
-                            }
-                        }
-
-                        gaugeFieldFound = true;
-                        break;
-                    }
+                    var description = $"Field {gaugeField.Name} in table {gaugeTable.Name} missing.";
+                    if (CanAddField(gaugeField)) result.Add(GetDbSchemaError(SchemaErrorType.FieldMissing, description,
+                        gaugeTable.Name, gaugeField.Name, GetAddFieldStatements(actualTable, gaugeField).ToArray()));
+                    else reasonsToRebuild.Add(description);
                 }
-
-                if (!gaugeFieldFound)
+                else if (GetFieldDefinition(gaugeField) != GetFieldDefinition(actualField))
                 {
-                    if (gaugeField.DataType.ToBaseType() == DbDataType.Blob && gaugeField.NotNull)
-                    {
-                        result.Add(GetUnrepairableDbSchemaError(SchemaErrorType.FieldMissing,
-                            string.Format(Properties.Resources.FieldMissingUnreparableErrorDescription,
-                            gaugeField.Name, gaugeSchema.Name), gaugeSchema.Name, gaugeField.Name));
-                    }
-                    else
-                    {
-                        result.Add(GetDbSchemaError(SchemaErrorType.FieldMissing,
-                            string.Format(Properties.Resources.FieldMissingErrorDescription,
-                            gaugeField.Name, gaugeSchema.Name), gaugeSchema.Name, gaugeField.Name,
-                            gaugeField.GetAddFieldStatements(gaugeSchema.Name, MyAgent).ToArray()));
-                    }
+                    reasonsToRebuild.Add($"Table {gaugeTable.Name} field {actualField.Name} definition is obsolete.");
+                }
+                // foreign keys are the same here, because they are a part of the definition
+                else if (gaugeField.IndexType != actualField.IndexType)
+                {
+                    result.Add(GetDbSchemaError(SchemaErrorType.IndexObsolete,
+                        $"Table {gaugeTable.Name} field {actualField.Name} index definition is obsolete.",
+                        gaugeTable.Name, gaugeField.Name, GetDropIndexStatements(actualTable, actualField)
+                            .Concat(GetAddIndexStatements(actualTable, gaugeField)).ToArray()));
                 }
             }
 
-            foreach (var actualField in actualSchema.Fields)
+            foreach (var actualField in actualTable.Fields)
             {
-                if (!gaugeSchema.Fields.Any(gaugeField => actualField.Name.EqualsByConvention(gaugeField.Name)))
-                {
-                    result.Add(GetUnrepairableDbSchemaError(SchemaErrorType.FieldObsolete,
-                        string.Format(Properties.Resources.FieldRedundantUnreparableErrorDescription, actualField.Name,
-                        actualSchema.Name), actualSchema.Name, actualField.Name));
-                }
+                if (!gaugeTable.Fields.Any(f => f.Name.EqualsByConvention(actualField.Name)))
+                    reasonsToRebuild.Add($"Field {actualField.Name} in table {actualTable.Name} is obsolete.");
             }
+
+            if (reasonsToRebuild.Count < 1) return result;
+
+            // includes all the other differences
+            return new List<SchemaError>
+            {
+                GetDbSchemaError(SchemaErrorType.FieldDefinitionObsolete,
+                    string.Join(" ", reasonsToRebuild.Concat(result.Select(e => e.Description))), gaugeTable.Name,
+                    GetRebuildTableStatements(actualTable, gaugeTable.Fields).ToArray())
+            };
+        }
+
+        #endregion
+
+        #region Statements
+
+        /// <inheritdoc />
+        protected override List<string> GetCreateTableStatements(TableSchema table)
+        {
+            var result = new List<string>
+                { $"CREATE TABLE {Quote(table.Name)}({string.Join(", ", table.Fields.Select(GetFieldDefinition))});" };
+            result.AddRange(table.Fields.SelectMany(f => GetIndexStatements(table, f)));
+            return result;
+        }
+
+        /// <inheritdoc />
+        protected override List<string> GetDropTableStatements(TableSchema table)
+            => new List<string> { $"DROP TABLE {Quote(table.Name)};" };
+
+        /// <inheritdoc />
+        protected override List<string> GetRenameTableStatements(TableSchema table, string newName)
+            => new List<string> { $"ALTER TABLE {Quote(table.Name)} RENAME TO {Quote(newName)};" };
+
+        /// <inheritdoc />
+        protected override List<string> GetAddFieldStatements(TableSchema table, FieldSchema newField)
+        {
+            if (!CanAddField(newField)) return GetRebuildTableStatements(table, table.Fields.Append(newField));
+
+            // the existing rows need a value
+            var defaultValue = newField.NotNull ? $" DEFAULT {GetDefaultValue(newField)}" : "";
+
+            var result = new List<string>
+                { $"ALTER TABLE {Quote(table.Name)} ADD COLUMN {GetFieldDefinition(newField)}{defaultValue};" };
+            result.AddRange(GetIndexStatements(table, newField));
+            return result;
+        }
+
+        /// <inheritdoc />
+        protected override List<string> GetAlterFieldStatements(TableSchema table, FieldSchema field, FieldSchema newField)
+        {
+            // e.g. all the texts are the same type
+            if (GetFieldDefinition(field) == GetFieldDefinition(newField)) return new List<string>();
+
+            return GetRebuildTableStatements(table, table.Fields.Select(f => f == field ? newField : f));
+        }
+
+        /// <inheritdoc />
+        protected override List<string> GetDropFieldStatements(TableSchema table, FieldSchema field)
+            => GetRebuildTableStatements(table, table.Fields.Where(f => f != field));
+
+        /// <inheritdoc />
+        protected override List<string> GetRenameFieldStatements(TableSchema table, FieldSchema field, string newName)
+            => new List<string>
+                { $"ALTER TABLE {Quote(table.Name)} RENAME COLUMN {Quote(field.Name)} TO {Quote(newName)};" };
+
+        /// <inheritdoc />
+        protected override List<string> GetAddIndexStatements(TableSchema table, FieldSchema newField)
+        {
+            if (!IsForeignKey(newField)) return GetIndexStatements(table, newField);
+
+            return GetRebuildTableStatements(table,
+                table.Fields.Select(f => f.Name.EqualsByConvention(newField.Name) ? newField : f));
+        }
+
+        /// <inheritdoc />
+        protected override List<string> GetDropIndexStatements(TableSchema table, FieldSchema field)
+        {
+            if (field.IndexType == IndexType.Simple || field.IndexType == IndexType.Unique)
+                return new List<string> { $"DROP INDEX {Quote(field.IndexName)};" };
+            if (!IsForeignKey(field)) return new List<string>();
+
+            var newField = field.GetCopy();
+            newField.IndexType = IsPrimaryKey(field) ? IndexType.Primary : IndexType.None;
+            return GetRebuildTableStatements(table, table.Fields.Select(f => f == field ? newField : f));
+        }
+
+        /// <summary>
+        /// Replaces the table with a new one that has the fields specified, see "Making Other Kinds Of Table Schema
+        /// Changes" in the SQLite documentation.
+        /// </summary>
+        private List<string> GetRebuildTableStatements(TableSchema table, IEnumerable<FieldSchema> newFields)
+        {
+            var newTable = new TableSchema { Name = table.Name, Fields = newFields.ToList() };
+            var temporaryName = Quote(table.Name + "__new");
+
+            var names = new List<string>();
+            var values = new List<string>();
+            foreach (var field in newTable.Fields)
+            {
+                var exists = table.Fields.Any(f => f.Name.EqualsByConvention(field.Name));
+                // the others are null or autoincremented
+                if (!exists && (!field.NotNull || field.Autoincrement)) continue;
+                names.Add(Quote(field.Name));
+                values.Add(exists ? Quote(field.Name) : GetDefaultValue(field));
+            }
+
+            var result = new List<string>
+            {
+                // ignored within a transaction, i.e. only needed if the statements are executed by the client;
+                // otherwise dropping the table would delete the rows that reference it
+                "PRAGMA foreign_keys = OFF;",
+                // the other tables, views etc. should reference the new table by the same name
+                "PRAGMA legacy_alter_table = ON;",
+                $"CREATE TABLE {temporaryName}({string.Join(", ", newTable.Fields.Select(GetFieldDefinition))});"
+            };
+            if (names.Count > 0) result.Add($"INSERT INTO {temporaryName}({string.Join(", ", names)})"
+                + $" SELECT {string.Join(", ", values)} FROM {Quote(table.Name)};");
+            if (table.Fields.Any(f => f.Autoincrement) && newTable.Fields.Any(f => f.Autoincrement))
+            {
+                // otherwise the ids of the deleted rows could be used again
+                var name = table.Name.ToConventional(Agent);
+                result.Add($"DELETE FROM sqlite_sequence WHERE name = '{name}__new';");
+                result.Add($"INSERT INTO sqlite_sequence(name, seq) SELECT '{name}__new', seq"
+                    + $" FROM sqlite_sequence WHERE name = '{name}' COLLATE NOCASE;");
+            }
+            result.Add($"DROP TABLE {Quote(table.Name)};");
+            result.Add($"ALTER TABLE {temporaryName} RENAME TO {Quote(table.Name)};");
+            result.AddRange(newTable.Fields.SelectMany(f => GetIndexStatements(newTable, f)));
+            result.Add("PRAGMA legacy_alter_table = OFF;");
+            result.Add("PRAGMA foreign_keys = ON;");
 
             return result;
         }
 
+        private List<string> GetIndexStatements(TableSchema table, FieldSchema field)
+        {
+            // SQLite does not create an index for a foreign key by itself, i.e. it would read all the table to find
+            // the rows of a parent, e.g. when the parent is deleted
+            if (field.IndexType != IndexType.Simple && field.IndexType != IndexType.Unique
+                && field.IndexType != IndexType.ForeignKey) return new List<string>();
+
+            return new List<string>
+            {
+                $"CREATE {(field.IndexType == IndexType.Unique ? "UNIQUE " : "")}INDEX {Quote(field.IndexName)}"
+                    + $" ON {Quote(table.Name)}({Quote(field.Name)});"
+            };
+        }
+
+        /// <summary>
+        /// A primary key or a not nullable foreign key cannot be added to an existing table.
+        /// </summary>
+        private static bool CanAddField(FieldSchema field)
+            => !IsPrimaryKey(field) && !(IsForeignKey(field) && field.NotNull);
+
+        private string GetFieldDefinition(FieldSchema field)
+        {
+            var result = $"{Quote(field.Name)} {GetNativeType(field)}";
+
+            if (field.NotNull) result += " NOT NULL";
+            if (IsPrimaryKey(field)) result += " PRIMARY KEY";
+            if (IsPrimaryKey(field) && field.Autoincrement) result += " AUTOINCREMENT";
+            if (IsForeignKey(field)) result += $" REFERENCES {Quote(field.RefTable)}({Quote(field.RefField)})"
+                + $" ON DELETE {GetNativeAction(field.OnDeleteForeignKey)}"
+                + $" ON UPDATE {GetNativeAction(field.OnUpdateForeignKey)}";
+
+            return result;
+        }
+
+        private static string GetNativeType(FieldSchema field)
+        {
+            // the only type that could be autoincremented; any integer is 64 bit anyway
+            if (field.Autoincrement) return "INTEGER";
+
+            switch (field.DataType)
+            {
+                // the same for SQLite; one name, because e.g. MySql does not distinguish REAL from DOUBLE either
+                case DbDataType.Float:
+                case DbDataType.Real:
+                case DbDataType.Double: return "DOUBLE";
+                case DbDataType.Decimal: return "DECIMAL";
+                case DbDataType.IntegerTiny: return "TINYINT";
+                case DbDataType.IntegerSmall: return "SMALLINT";
+                case DbDataType.IntegerMedium: return "MEDIUMINT";
+                case DbDataType.Integer: return "INTEGER";
+                case DbDataType.IntegerBig: return "BIGINT";
+                case DbDataType.Date: return "DATE";
+                case DbDataType.TimeStamp:
+                case DbDataType.DateTime: return "DATETIME";
+                case DbDataType.Time: return "TIME";
+                case DbDataType.Char:
+                case DbDataType.VarChar: return field.Length > 0 ? $"VARCHAR({field.Length})" : "VARCHAR";
+                case DbDataType.Enum:
+                case DbDataType.Text:
+                case DbDataType.TextMedium:
+                case DbDataType.TextLong: return "TEXT";
+                case DbDataType.BlobTiny:
+                case DbDataType.Blob:
+                case DbDataType.BlobMedium:
+                case DbDataType.BlobLong: return "BLOB";
+                default: throw new NotImplementedException($"Data type {field.DataType} is not implemented.");
+            }
+        }
+
+        private static string GetDefaultValue(FieldSchema field)
+        {
+            var type = field.DataType;
+
+            if (type.IsDbDataTypeInteger() || type.IsDbDataTypeFloat() || type == DbDataType.Decimal) return "0";
+
+            switch (type)
+            {
+                case DbDataType.Date: return $"'{DateTime.UtcNow:yyyy'-'MM'-'dd} 00:00:00'";
+                case DbDataType.DateTime:
+                case DbDataType.TimeStamp: return $"'{DateTime.UtcNow:yyyy'-'MM'-'dd HH':'mm':'ss}'";
+                case DbDataType.Time: return $"'{DateTime.UtcNow:HH':'mm':'ss}'";
+                case DbDataType.Enum: return $"'{field.EnumValues.Split(',')[0].Trim().Replace("'", "''")}'";
+                case DbDataType.BlobTiny:
+                case DbDataType.Blob:
+                case DbDataType.BlobMedium:
+                case DbDataType.BlobLong: return "X''";
+                default: return "''";
+            }
+        }
+
+        private static string GetNativeAction(ForeignKeyActionType action)
+        {
+            switch (action)
+            {
+                case ForeignKeyActionType.Restrict: return "RESTRICT";
+                case ForeignKeyActionType.Cascade: return "CASCADE";
+                case ForeignKeyActionType.SetNull: return "SET NULL";
+                default: throw new NotImplementedException($"Foreign key action {action} is not implemented.");
+            }
+        }
+
+        private static bool IsPrimaryKey(FieldSchema field)
+            => field.IndexType == IndexType.Primary || field.IndexType == IndexType.ForeignPrimary;
+
+        private static bool IsForeignKey(FieldSchema field)
+            => field.IndexType == IndexType.ForeignKey || field.IndexType == IndexType.ForeignPrimary;
+
+        private string Quote(string name) => $"`{name.ToConventional(Agent)}`";
+
         #endregion
 
         /// <summary>
-        /// Gets an SQL script to create a database for the dbSchema specified.
+        /// Postpones foreign key checks until the end of the current transaction.
         /// </summary>
-        /// <param name="schema">the database schema to get the create database script for</param>
-        public override string GetCreateDatabaseSql(Schema schema)
-        {
-            if (schema.IsNull()) throw new ArgumentNullException(nameof(schema));
-            if (schema.Tables.Count < 1) throw new ArgumentException(
-                Properties.Resources.DatabaseCreateExceptionNoTables, nameof(schema));
-
-            var script = schema.GetTablesInCreateOrder().Aggregate(new List<string>(),
-                            (seed, table) =>
-                            {
-                                seed.AddRange(table.GetCreateTableStatements(MyAgent));
-                                return seed;
-                            });
-            return string.Join(Environment.NewLine, script.ToArray());
-        }
-
-        /// <summary>
-        /// A method that should do the actual new database creation.
-        /// </summary>
-        /// <param name="schema">a DbSchema to use for the new database</param>
-        /// <remarks>After creating a new database the <see cref="SqlAgentBase.CurrentDatabase">CurrentDatabase</see>
-        /// property should be set to the new database name.</remarks>
-        /// <exception cref="ArgumentException">Database schema should contain at least one table.</exception>
-        public override Task CreateDatabaseAsync(Schema schema)
-        {
-            if (schema.IsNull()) throw new ArgumentNullException(nameof(schema));
-            if (Agent.IsTransactionInProgress)
-                throw new InvalidOperationException(Properties.Resources.CreateDatabaseExceptionTransactionInProgress);
-            if (schema.Tables.Count < 1)
-                throw new ArgumentException(Properties.Resources.DatabaseCreateExceptionNoTables, nameof(schema));
-
-            if (!schema.AllIndexesUnique()) schema.SetSafeIndexNames();
-
-            var script = schema.GetTablesInCreateOrder().Aggregate(new List<string>(),
-                            (seed, table) =>
-                            {
-                                seed.AddRange(table.GetCreateTableStatements(MyAgent));
-                                return seed;
-                            });
-
-            return Agent.ExecuteCommandBatchAsync(script.ToArray());
-        }
-
-        /// <inheritdoc />
-        public override async Task InitDatabaseAsync(Schema schema)
-        {
-            if (schema.IsNull()) throw new ArgumentNullException(nameof(schema));
-            if (Agent.IsTransactionInProgress)
-                throw new InvalidOperationException(Properties.Resources.CreateDatabaseExceptionTransactionInProgress);
-            if (schema.Tables.Count < 1) throw new ArgumentException(
-                Properties.Resources.DatabaseCreateExceptionNoTables, nameof(schema));
-
-            if (!(await this.Agent.DatabaseExistsAsync()))
-            {
-                await CreateDatabaseAsync(schema);
-                return;
-            }
-
-            if (await this.Agent.DatabaseEmptyAsync())
-            {
-                var createScript = new List<string>();
-                foreach (var table in schema.GetTablesInCreateOrder())
-                {
-                    createScript.AddRange(table.GetCreateTableStatements(MyAgent));
-                }
-
-                await Agent.ExecuteCommandBatchAsync(createScript.ToArray());
-
-                return;
-            }
-
-            var dbErrors = await this.GetDbSchemaErrorsAsync(schema);
-            if (dbErrors.Any())
-            {
-                var upgradeScript = new List<string>();
-                foreach (var schemaError in dbErrors)
-                {
-                    if (schemaError.IsRepairable)
-                        upgradeScript.AddRange(schemaError.SqlStatementsToRepair);
-                }
-
-                if (upgradeScript.Any()) await Agent.ExecuteCommandBatchAsync(upgradeScript.ToArray());
-            }
-        }
-
-        /// <summary>
-        /// Drops (deletes) the database specified.
-        /// </summary>
-        /// <exception cref="ArgumentNullException">Parameter databaseName is not specified.</exception>
-        /// <exception cref="InvalidOperationException">Cannot drop database while transaction is in progress.</exception>
-        /// <exception cref="ArgumentException">Path to the database contains one or more invalid characters 
-        /// as defined by InvalidPathChars.</exception>
-        /// <exception cref="DirectoryNotFoundException">The specified path is invalid 
-        /// (for example, it is on an unmapped drive).</exception>
-        /// <exception cref="IOException">The specified file is in use.</exception>
-        /// <exception cref="NotSupportedException">path is in an invalid format</exception>
-        /// <exception cref="PathTooLongException">The specified path, file name, or both exceed 
-        /// the system-defined maximum length. For example, on Windows-based platforms, 
-        /// paths must be less than 248 characters, and file names must be less than 260 characters.</exception>
-        /// <exception cref="UnauthorizedAccessException">The caller does not have the required permission
-        /// or the path specified a read-only file.</exception>
-        public override async Task DropDatabaseAsync()
-        {
-            if (Agent.IsTransactionInProgress) throw new InvalidOperationException(
-                Properties.Resources.DropDatabaseExceptionTransactionInProgress);
-
-            using (var stream = new FileStream(Agent.CurrentDatabase, FileMode.Open, FileAccess.Read, FileShare.None,
-                4096, FileOptions.DeleteOnClose | FileOptions.Asynchronous))
-            {
-                await stream.FlushAsync().ConfigureAwait(false);
-            }
-        }
-
-        #region Database Cloning Methods
-
-        /// <summary>
-        /// Copies table data from the current SqlAgent instance to the target SqlAgent instance.
-        /// </summary>
-        /// <param name="schema">a schema of the database to copy the data</param>
-        /// <param name="targetManager">the target schema manager to copy the data to</param>
-        /// <remarks>Required for <see cref="SqlAgentBase.CloneDatabase">CloneDatabase</see> infrastructure.
-        /// Basicaly iterates tables, selects data, creates an IDataReader for the table and passes it to the 
-        /// <see cref="InsertTableData">InsertTableData</see> method of the target SqlAgent.</remarks>
-        protected override async Task CopyData(Schema schema, SchemaManagerBase targetManager,
-            IProgress<CloneProgressArgs> progress, CancellationToken ct)
-        {
-            if (schema.IsNull()) throw new ArgumentNullException(nameof(schema));
-            if (targetManager.IsNull()) throw new ArgumentNullException(nameof(targetManager));
-
-            var currentStatement = string.Empty;
-
-            using (var conn = await MyAgent.OpenConnectionAsync().ConfigureAwait(false))
-            {
-                try
-                {
-                    using (var command = new SQLiteCommand())
-                    {
-                        command.Connection = conn;
-                        command.CommandTimeout = Agent.QueryTimeOut;
-
-                        progress?.Report(new CloneProgressArgs(CloneProgressArgs.Stage.FetchingRowCount, 
-                            string.Empty, 0));
-
-                        long totalRowCount = 0;
-                        foreach (var table in schema.Tables)
-                        {
-                            currentStatement = $"SELECT COUNT(*) FROM {table.Name.ToConventional(Agent)};";
-                            command.CommandText = currentStatement;
-                            totalRowCount += (long)await command.ExecuteScalarAsync()
-                                .ConfigureAwait(false);
-                            if (CloneCanceled(progress, ct)) return;
-                        }
-
-                        long currentRow = 0;
-                        int currentProgress = 0;
-
-                        foreach (var table in schema.Tables)
-                        {
-                            var fields = string.Join(", ", table.Fields.Select(
-                                field => field.Name.ToConventional(Agent)).ToArray());
-
-                            currentStatement = $"SELECT {fields} FROM {table.Name.ToConventional(Agent)};";
-                            command.CommandText = currentStatement;
-
-                            using (IDataReader reader = await command.ExecuteReaderAsync()
-                                .ConfigureAwait(false))
-                            {
-                                currentRow = await CallInsertTableDataAsync(targetManager, table, reader,
-                                    totalRowCount, currentRow, currentProgress, progress, ct)
-                                    .ConfigureAwait(false);
-                                if (currentRow < 0) break;
-                                if (totalRowCount > 0) currentProgress = (int)(100 * currentRow / (double)totalRowCount);
-                            }
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    throw ex.WrapSqlException(currentStatement);
-                }
-                finally
-                {
-                    if (conn != null && conn.State != ConnectionState.Closed)
-                    {
-                        try { conn.Close(); }
-                        catch (Exception) { }
-                    }
-                }
-            }
-        }
-
-        /// <summary>
-        /// Disables foreign key checks for the current transaction.
-        /// </summary>
-        /// <remarks>Required for <see cref="SqlAgentBase.CloneDatabase">CloneDatabase</see> infrastructure.</remarks>
-        protected override async Task DisableForeignKeysForCurrentTransactionAsync()
+        /// <remarks>Required for <see cref="ISchemaManager.CloneDatabaseAsync">CloneDatabaseAsync</see> infrastructure.
+        /// SQLite cannot switch them off within a transaction.</remarks>
+        protected override Task DisableForeignKeysForCurrentTransactionAsync()
         {
             if (!Agent.IsTransactionInProgress) throw new InvalidOperationException(
-                Properties.Resources.DisableForeignKeysExceptionTransactionNull);
-            await Agent.ExecuteCommandRawAsync("PRAGMA foreign_keys = OFF;", null)
-                .ConfigureAwait(false);
+                "Cannot disable foreign keys without a transaction.");
+
+            return Agent.ExecuteCommandRawAsync("PRAGMA defer_foreign_keys = ON;", null);
         }
-
-        /// <summary>
-        /// Inserts table data from the reader to the current SqlAgent instance,
-        /// </summary>
-        /// <param name="table">a schema of the table to insert the data to</param>
-        /// <param name="reader">an IDataReader to read the table data from.</param>
-        /// <remarks>Required for <see cref="SqlAgentBase.CloneDatabase">CloneDatabase</see> infrastructure.
-        /// The insert is performed using a transaction that is already initiated by the 
-        /// <see cref="SqlAgentBase.CloneDatabase">CloneDatabase</see>.</remarks>
-        protected override async Task<long> InsertTableDataAsync(TableSchema table, IDataReader reader,
-            long totalRowCount, long currentRow, int currentProgress, IProgress<CloneProgressArgs> progress,
-            CancellationToken ct)
-        {
-            var fields = table.Fields.Select(field => field.Name.ToConventional(Agent)).ToList();
-
-            var paramPrefixedNames = new List<string>();
-            var paramNames = new List<string>();
-            for (int i = 0; i < fields.Count; i++)
-            {
-                var paramName = GetParameterName(i);
-                paramNames.Add(paramName);
-                paramPrefixedNames.Add(Extensions.ParamPrefix + paramName);
-            }
-
-            var insertStatement = string.Format("INSERT INTO {0}({1}) VALUES({2});",
-                table.Name.ToConventional(Agent), string.Join(", ", fields.ToArray()),
-                string.Join(", ", paramPrefixedNames.ToArray()));
-
-            while (reader.Read())
-            {
-                var paramValues = new List<SqlParam>();
-                for (int i = 0; i < fields.Count; i++)
-                {
-                    paramValues.Add(SqlParam.Create(paramNames[i], reader.GetValue(i)));
-                }
-
-                await Agent.ExecuteCommandRawAsync(insertStatement, paramValues.ToArray())
-                    .ConfigureAwait(false);
-
-                if (CloneCanceled(progress, ct)) return -1;
-
-                currentRow += 1;
-
-                if (progress != null && totalRowCount > 0)
-                {
-                    var recalculatedProgress = (int)(100 * currentRow / (double)totalRowCount);
-                    if (recalculatedProgress > currentProgress)
-                    {
-                        currentProgress = recalculatedProgress;
-                        progress.Report(new CloneProgressArgs(CloneProgressArgs.Stage.CopyingData,
-                            table.Name, currentProgress));
-                    }
-                }
-            }
-
-            return currentRow;
-        }
-
-        #endregion
-
     }
 }

@@ -156,7 +156,7 @@ namespace A5Soft.DAL.Core
         private void EnsureIndexIsValid(int i)
         {
             if (i < 0 || (i + 1) > _reader.FieldCount)
-                throw new IndexOutOfRangeException(string.Format(Properties.Resources.IndexValueOutOfRange, i.ToString()));
+                throw new IndexOutOfRangeException($"Index value {i} was out of column list range.");
         }
 
         internal sealed override object GetColumnValue(int i)

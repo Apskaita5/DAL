@@ -240,41 +240,33 @@ namespace A5Soft.DAL.Core.DbSchema
             var result = new Dictionary<string, List<string>>();
 
             if (_name.IsNullOrWhiteSpace())
-                AddError(result, nameof(Name),
-                    Properties.Resources.DbFieldSchema_FieldNameNull);
+                AddError(result, nameof(Name), "Field name is not specified.");
 
             if (_name.IndexOf(" ", StringComparison.OrdinalIgnoreCase) >= 0)
-                AddError(result, nameof(Name),
-                    Properties.Resources.DbFieldSchema_FieldNameContainsBlankSpaces);
+                AddError(result, nameof(Name), "Field name cannot have blank spaces.");
 
             if (_length < 0)
-                AddError(result, nameof(Length),
-                    Properties.Resources.DbFieldSchema_FieldLengthNegative);
+                AddError(result, nameof(Length), "Field length cannot be negative.");
 
             if (_autoincrement && !_dataType.IsDbDataTypeInteger())
-                AddError(result, nameof(Autoincrement),
-                    Properties.Resources.DbFieldSchema_AutoincrementInvalid);
+                AddError(result, nameof(Autoincrement), "Cannot autoincrement non integer value.");
 
             if (_dataType == DbDataType.Enum && _enumValues.IsNullOrWhiteSpace())
-                AddError(result, nameof(EnumValues),
-                    Properties.Resources.DbFieldSchema_EnumValuesNull);
+                AddError(result, nameof(EnumValues), "Enum values are not specified.");
 
             if (_dataType == DbDataType.Enum && !_enumValues.Contains(","))
-                AddError(result, nameof(EnumValues),
-                    Properties.Resources.DbFieldSchema_EnumValuesTooShort);
+                AddError(result, nameof(EnumValues), "At least two enum values should be specified.");
 
             if (_indexType != IndexType.None && _indexType != IndexType.Primary && _indexName.IsNullOrWhiteSpace())
-                AddError(result, nameof(IndexName), Properties.Resources.DbFieldSchema_IndexNameNull);
+                AddError(result, nameof(IndexName), "Index name is not specified.");
 
             if ((_indexType == IndexType.ForeignKey || _indexType == IndexType.ForeignPrimary) &&
                 _refTable.IsNullOrWhiteSpace())
-                AddError(result, nameof(RefTable),
-                    Properties.Resources.DbFieldSchema_RefTableNull);
+                AddError(result, nameof(RefTable), "Referenced table is not specified.");
 
             if ((_indexType == IndexType.ForeignKey || _indexType == IndexType.ForeignPrimary)
                 && _refField.IsNullOrWhiteSpace())
-                AddError(result, nameof(RefField),
-                    Properties.Resources.DbFieldSchema_RefFieldNull);
+                AddError(result, nameof(RefField), "Referenced field is not specified.");
 
             return result;
         }
@@ -298,8 +290,7 @@ namespace A5Soft.DAL.Core.DbSchema
 
             var result = new List<string>
             {
-                string.Format(Properties.Resources.DbFieldSchema_ErrorStringHeader, _name, _dataType.ToString(),
-                    _length.ToString())
+                $"Data errors for field {_name} {_dataType.ToString()}({_length.ToString()}):"
             };
             result.AddRange(dict.SelectMany(entry => entry.Value));
 
@@ -329,5 +320,10 @@ namespace A5Soft.DAL.Core.DbSchema
         {
             return _guid;
         }
+
+        /// <summary>
+        /// Gets a copy of the field schema, e.g. to describe the field after a change.
+        /// </summary>
+        public FieldSchema GetCopy() => (FieldSchema)MemberwiseClone();
     }
 }

@@ -37,7 +37,9 @@ namespace A5Soft.DAL.Core.MicroOrm
         /// <param name="valueSetter">a method to set the child list of a parent</param>
         public ChildListQueryMap(string queryToken, string parentKeyName, Func<TParent, TKey> parentKeyGetter,
             Action<TParent, List<TChild>> valueSetter)
-            : this(parentKeyName, parentKeyGetter, valueSetter, (null, queryToken)) { }
+            : this(parentKeyName, parentKeyGetter, valueSetter,
+                (null, queryToken ?? throw new ArgumentNullException(nameof(queryToken))))
+        { }
 
         /// <summary>
         /// Creates a new instance of child list map for a class that is loaded by several queries.
@@ -47,13 +49,14 @@ namespace A5Soft.DAL.Core.MicroOrm
         /// <param name="parentKeyGetter">a method to get the key of a parent; if it is null, the list is empty</param>
         /// <param name="valueSetter">a method to set the child list of a parent</param>
         /// <param name="queryTokens">pairs of a query of the parents and the query of their children, which gets
-        /// the same parameters; null instead of the first token for the main query</param>
+        /// the same parameters; null instead of the first token for the main query; null instead of the second token
+        /// for a query without children, i.e. the property keeps its initial value</param>
         public ChildListQueryMap(string parentKeyName, Func<TParent, TKey> parentKeyGetter,
             Action<TParent, List<TChild>> valueSetter, params (string ParentQueryToken, string QueryToken)[] queryTokens)
         {
             if (parentKeyName.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(parentKeyName));
             if (null == queryTokens || queryTokens.Length < 1 ||
-                queryTokens.Any(t => t.QueryToken.IsNullOrWhiteSpace()))
+                queryTokens.Any(t => null != t.QueryToken && t.QueryToken.IsNullOrWhiteSpace()))
                 throw new ArgumentNullException(nameof(queryTokens));
 
             _queryTokens = queryTokens;
@@ -70,13 +73,14 @@ namespace A5Soft.DAL.Core.MicroOrm
             if (null == parents) throw new ArgumentNullException(nameof(parents));
             if (null == service) throw new ArgumentNullException(nameof(service));
 
-            // nothing to load for
-            if (parents.Count < 1) return;
+            // the query of the parents is not in the pairs; checked first, so that it does not depend on the data
+            if (!_queryTokens.Any(t => t.ParentQueryToken == parentQueryToken)) throw new InvalidOperationException(
+                $"Unknown parent query token {parentQueryToken ?? "(main query)"} for child list of {typeof(TChild).FullName}.");
 
-            var queryToken = _queryTokens.FirstOrDefault(t => t.ParentQueryToken == parentQueryToken).QueryToken;
-            // the query of the parents is not in the pairs
-            if (null == queryToken) throw new InvalidOperationException(
-                $"Unknown parent query token {parentQueryToken} for child list of {typeof(TChild).FullName}.");
+            var queryToken = _queryTokens.First(t => t.ParentQueryToken == parentQueryToken).QueryToken;
+
+            // nothing to load for, or no children on purpose
+            if (parents.Count < 1 || null == queryToken) return;
 
             var children = await service.QueryChildrenAsync<TChild, TKey>(queryToken, _parentKeyName, parameters, ct)
                 .ConfigureAwait(false);

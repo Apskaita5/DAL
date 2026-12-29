@@ -39,6 +39,13 @@ namespace A5Soft.DAL.Core
         protected internal abstract string ParameterPrefix { get; }
 
         /// <summary>
+        /// Gets a name of a table or a field as it is written in an SQL statement. Override it to quote the name,
+        /// because it could be a reserved word, e.g. order.
+        /// </summary>
+        /// <param name="name">a name of the table or the field</param>
+        protected internal virtual string QuoteName(string name) => name.ToConventional(this);
+
+        /// <summary>
         /// Opens a new connection to the <see cref="SqlAgentBase.CurrentDatabase"/>.
         /// </summary>
         /// <param name="cancellationToken">a cancellation token (if any)</param>
@@ -467,7 +474,7 @@ namespace A5Soft.DAL.Core
         /// Throws a converted exception if the exception is thrown by the ADO.NET provider. Otherwise does nothing,
         /// i.e. the caller should rethrow the original one (in order not to lose its stack trace).
         /// </summary>
-        private void ThrowIfSqlException(Exception exception, string statement, SqlParam[] parameters = null)
+        internal void ThrowIfSqlException(Exception exception, string statement, SqlParam[] parameters = null)
         {
             var actualException = (exception as AggregateException)?.Flatten().InnerExceptions[0] ?? exception;
             var result = ToSqlException(actualException, $"{statement} Parameters: {parameters.GetDescription()}");

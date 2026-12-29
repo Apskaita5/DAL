@@ -51,7 +51,7 @@ namespace A5Soft.DAL.Core
             {
                 if (null == column) throw new ArgumentNullException(nameof(column));
                 if (!Object.ReferenceEquals(_table, column.Table))
-                    throw new ArgumentException(Properties.Resources.LightDataRow_ColumnDoesNotBelongToTable);
+                    throw new ArgumentException("The column does not belong to this table.");
 
                 return CloneValue(_data[column.Ordinal]);
             }
@@ -59,9 +59,9 @@ namespace A5Soft.DAL.Core
             {
                 if (null == column) throw new ArgumentNullException(nameof(column));
                 if (!Object.ReferenceEquals(_table, column.Table))
-                    throw new ArgumentException(Properties.Resources.LightDataRow_ColumnDoesNotBelongToTable);
+                    throw new ArgumentException("The column does not belong to this table.");
                 if (column.ReadOnly)
-                    throw new InvalidOperationException(Properties.Resources.LightDataRow_CannotEditReadOnlyColumn);
+                    throw new InvalidOperationException("An edit tried to change the value of a read-only column.");
 
                 SetValue(column.Ordinal, value);
             }
@@ -89,7 +89,7 @@ namespace A5Soft.DAL.Core
             {
                 EnsureIndexIsValid(columnIndex);
                 if (_table.Columns[columnIndex].ReadOnly)
-                    throw new InvalidOperationException(Properties.Resources.LightDataRow_CannotEditReadOnlyColumn);
+                    throw new InvalidOperationException("An edit tried to change the value of a read-only column.");
                 SetValue(columnIndex, value);
             }
         }
@@ -111,14 +111,14 @@ namespace A5Soft.DAL.Core
             {
                 var column = _table.Columns[columnName];
                 if (null == column)
-                    throw new ArgumentException(string.Format(Properties.Resources.LightDataRow_ColumnDoesNotExist, columnName));
+                    throw new ArgumentException($"Column named '{columnName}' does not exist in the datatable.");
                 return this[column];
             }
             set
             {
                 var column = _table.Columns[columnName];
                 if (null == column)
-                    throw new ArgumentException(string.Format(Properties.Resources.LightDataRow_ColumnDoesNotExist, columnName));
+                    throw new ArgumentException($"Column named '{columnName}' does not exist in the datatable.");
                 this[column] = value;
             }
         }
@@ -138,7 +138,7 @@ namespace A5Soft.DAL.Core
         {
             if (null == table) throw new ArgumentNullException(nameof(table));
             if (table.Columns.Count < 1)
-                throw new InvalidOperationException(Properties.Resources.LightDataRow_TableHasNoColumns);
+                throw new InvalidOperationException("Parent table has no columns.");
 
             _table = table;
             _data = new Object[table.Columns.Count];
@@ -181,9 +181,9 @@ namespace A5Soft.DAL.Core
             if (null == values || values.Length < 1)
                 throw new ArgumentNullException(nameof(values));
             if (table.Columns.Count < 1)
-                throw new InvalidOperationException(Properties.Resources.LightDataRow_TableHasNoColumns);
+                throw new InvalidOperationException("Parent table has no columns.");
             if (table.Columns.Count != values.Length)
-                throw new ArgumentException(Properties.Resources.LightDataRow_ArrayLengthInvalid);
+                throw new ArgumentException("Value array field count does not match table column count.");
 
             _table = table;
 
@@ -199,7 +199,7 @@ namespace A5Soft.DAL.Core
         {
             if (null == table) throw new ArgumentNullException(nameof(table));
             if (proxy?.Values?.Length != table.Columns.Count)
-                throw new ArgumentException(Properties.Resources.LightDataRow_ArrayLengthInvalid);
+                throw new ArgumentException("Value array field count does not match table column count.");
 
             _table = table;
 
@@ -302,7 +302,7 @@ namespace A5Soft.DAL.Core
         {
             if (null == column) throw new ArgumentNullException(nameof(column));
             if (!Object.ReferenceEquals(_table, column.Table))
-                throw new ArgumentException(Properties.Resources.LightDataRow_ColumnDoesNotBelongToTable);
+                throw new ArgumentException("The column does not belong to this table.");
 
             return _data[column.Ordinal].IsNullOrDbNull();
         }
@@ -327,7 +327,7 @@ namespace A5Soft.DAL.Core
         {
             var column = _table.Columns[columnName];
             if (null == column)
-                throw new ArgumentException(string.Format(Properties.Resources.LightDataRow_ColumnDoesNotExist, columnName));
+                throw new ArgumentException($"Column named '{columnName}' does not exist in the datatable.");
             return _data[column.Ordinal].IsNullOrDbNull();
         }
 
@@ -340,7 +340,7 @@ namespace A5Soft.DAL.Core
         {
             if (null == column) throw new ArgumentNullException(nameof(column));
             if (!Object.ReferenceEquals(_table, column.Table))
-                throw new ArgumentException(Properties.Resources.LightDataRow_ColumnDoesNotBelongToTable);
+                throw new ArgumentException("The column does not belong to this table.");
 
             var value = _data[column.Ordinal];
             return (null != value && value == DBNull.Value);
@@ -369,7 +369,7 @@ namespace A5Soft.DAL.Core
 
             var column = _table.Columns[columnName];
             if (null == column)
-                throw new ArgumentException(string.Format(Properties.Resources.LightDataRow_ColumnDoesNotExist, columnName));
+                throw new ArgumentException($"Column named '{columnName}' does not exist in the datatable.");
 
             var value = _data[column.Ordinal];
             return (null != value && value == DBNull.Value);

@@ -141,6 +141,36 @@ namespace A5Soft.DAL.Core
         long GetInt64(int i);
 
         /// <summary>
+        /// Gets the data stored in the column specified as ushort.
+        /// </summary>
+        /// <param name="i">The zero-based index of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt16"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        ushort GetUInt16(int i);
+
+        /// <summary>
+        /// Gets the data stored in the column specified as uint.
+        /// </summary>
+        /// <param name="i">The zero-based index of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt32"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        uint GetUInt32(int i);
+
+        /// <summary>
+        /// Gets the data stored in the column specified as ulong.
+        /// </summary>
+        /// <param name="i">The zero-based index of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt64"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        ulong GetUInt64(int i);
+
+        /// <summary>
         /// Gets the data stored in the column specified as float.
         /// </summary>
         /// <param name="i">The zero-based index of the column.</param>
@@ -200,6 +230,16 @@ namespace A5Soft.DAL.Core
         /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         DateTimeOffset GetDateTimeOffset(int i);
+
+        /// <summary>
+        /// Gets the data stored in the column specified as TimeSpan.
+        /// </summary>
+        /// <param name="i">The zero-based index of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertTimeSpan"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        TimeSpan GetTimeSpan(int i);
 
         /// <summary>
         /// Gets the data stored in the column specified as byte array.
@@ -334,6 +374,51 @@ namespace A5Soft.DAL.Core
         DateTime? GetDateTimeNullable(int i);
 
         /// <summary>
+        /// Gets the data stored in the column specified as ushort.
+        /// </summary>
+        /// <param name="i">The zero-based index of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt16"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        ushort? GetUInt16Nullable(int i);
+
+        /// <summary>
+        /// Gets the data stored in the column specified as uint.
+        /// </summary>
+        /// <param name="i">The zero-based index of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt32"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        uint? GetUInt32Nullable(int i);
+
+        /// <summary>
+        /// Gets the data stored in the column specified as ulong.
+        /// </summary>
+        /// <param name="i">The zero-based index of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt64"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        ulong? GetUInt64Nullable(int i);
+
+        /// <summary>
+        /// Gets the data stored in the column specified as DateTimeOffset.
+        /// </summary>
+        /// <param name="i">The zero-based index of the column.</param>
+        /// <remarks>Uses <see cref="o:GetDateTimeNullable"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        DateTimeOffset? GetDateTimeOffsetNullable(int i);
+
+        /// <summary>
+        /// Gets the data stored in the column specified as TimeSpan.
+        /// </summary>
+        /// <param name="i">The zero-based index of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertTimeSpan"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        TimeSpan? GetTimeSpanNullable(int i);
+
+        /// <summary>
         /// Gets the data stored in the column specified as an enumeration of type T. 
         /// </summary>
         /// <typeparam name="T">The type of the enumeration.</typeparam>
@@ -425,6 +510,36 @@ namespace A5Soft.DAL.Core
         long GetInt64(string columnName);
 
         /// <summary>
+        /// Gets the data stored in the column specified as ushort.
+        /// </summary>
+        /// <param name="columnName">A name of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt16"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        ushort GetUInt16(string columnName);
+
+        /// <summary>
+        /// Gets the data stored in the column specified as uint.
+        /// </summary>
+        /// <param name="columnName">A name of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt32"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        uint GetUInt32(string columnName);
+
+        /// <summary>
+        /// Gets the data stored in the column specified as ulong.
+        /// </summary>
+        /// <param name="columnName">A name of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt64"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        ulong GetUInt64(string columnName);
+
+        /// <summary>
         /// Gets the data stored in the column specified as float.
         /// </summary>
         /// <param name="columnName">A name of the column.</param>
@@ -484,6 +599,16 @@ namespace A5Soft.DAL.Core
         /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         DateTimeOffset GetDateTimeOffset(string columnName);
+
+        /// <summary>
+        /// Gets the data stored in the column specified as TimeSpan.
+        /// </summary>
+        /// <param name="columnName">A name of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertTimeSpan"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">Failed to convert null value.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        TimeSpan GetTimeSpan(string columnName);
 
         /// <summary>
         /// Gets the data stored in the column specified as byte[].
@@ -616,6 +741,51 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         DateTime? GetDateTimeNullable(string columnName);
+
+        /// <summary>
+        /// Gets the data stored in the column specified as ushort.
+        /// </summary>
+        /// <param name="columnName">A name of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt16"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        ushort? GetUInt16Nullable(string columnName);
+
+        /// <summary>
+        /// Gets the data stored in the column specified as uint.
+        /// </summary>
+        /// <param name="columnName">A name of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt32"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        uint? GetUInt32Nullable(string columnName);
+
+        /// <summary>
+        /// Gets the data stored in the column specified as ulong.
+        /// </summary>
+        /// <param name="columnName">A name of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertUInt64"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        ulong? GetUInt64Nullable(string columnName);
+
+        /// <summary>
+        /// Gets the data stored in the column specified as DateTimeOffset.
+        /// </summary>
+        /// <param name="columnName">A name of the column.</param>
+        /// <remarks>Uses <see cref="o:GetDateTimeNullable"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        DateTimeOffset? GetDateTimeOffsetNullable(string columnName);
+
+        /// <summary>
+        /// Gets the data stored in the column specified as TimeSpan.
+        /// </summary>
+        /// <param name="columnName">A name of the column.</param>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertTimeSpan"/> method.</remarks>
+        /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
+        /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
+        TimeSpan? GetTimeSpanNullable(string columnName);
 
         /// <summary>
         /// Gets the data stored in the column specified as an enumeration of type T. 

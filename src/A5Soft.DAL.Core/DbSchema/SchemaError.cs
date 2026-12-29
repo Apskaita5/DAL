@@ -190,7 +190,7 @@ namespace A5Soft.DAL.Core.DbSchema
         {
             if (sqlStatements.Any(sqlStatement => sqlStatement.IsNullOrWhiteSpace()))
             {
-                throw new ArgumentException(Properties.Resources.DbSchemaError_EmptySqlStatementInList, 
+                throw new ArgumentException("No SQL statement could be empty.",
                     nameof(sqlStatements));
             }
         }

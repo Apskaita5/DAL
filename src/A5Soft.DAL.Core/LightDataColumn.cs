@@ -67,7 +67,7 @@ namespace A5Soft.DAL.Core
                 if (null != _table && _table.Columns.Any(col => !Object.ReferenceEquals(this, col)
                         && value.Trim().ToUpperInvariant() == col.ColumnName.Trim().ToUpperInvariant()))
                 {
-                    throw new ArgumentException(Properties.Resources.LightDataColumn_NameNotUnique);
+                    throw new ArgumentException("Column names within a table should be unique.");
                 }
 
                 _columnName = value.Trim();

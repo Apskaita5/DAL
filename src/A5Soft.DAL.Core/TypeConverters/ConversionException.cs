@@ -9,19 +9,19 @@ namespace A5Soft.DAL.Core.TypeConverters
     internal class ConversionException : FormatException
     {
         public ConversionException(object actualValue, Type expectedType)
-            : base(string.Format(Properties.Resources.TypeConverters_InvalidFormatException,
+            : base(string.Format("Type {0} cannot be converted to type {1} (value.ToString() = {2}).",
                 actualValue?.GetType().FullName ?? "[null]", expectedType?.FullName ?? "[null]",
                 actualValue?.ToString() ?? "[null]"))
         { }
 
         public ConversionException(object actualValue, Type expectedType, int index)
-            : base(string.Format(Properties.Resources.TypeConverters_InvalidFormatExceptionWithIndex,
+            : base(string.Format("Type {0} cannot be converted to type {1} (value.ToString() = {2}) at index {3}.",
                 actualValue?.GetType().FullName ?? "[null]", expectedType?.FullName ?? "[null]",
                 actualValue?.ToString() ?? "[null]", index))
         { }
 
         public ConversionException(object actualValue, Type expectedType, string fieldName)
-            : base(string.Format(Properties.Resources.TypeConverters_InvalidFormatExceptionWithColumnName,
+            : base(string.Format("Type {0} cannot be converted to type {1} (value.ToString() = {2}) at field {3}.",
                 actualValue?.GetType().FullName ?? "[null]", expectedType?.FullName ?? "[null]",
                 actualValue?.ToString() ?? "[null]", fieldName))
         { }
