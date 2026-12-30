@@ -58,6 +58,9 @@ namespace A5Soft.DAL.Core.MicroOrm
             if (null == queryTokens || queryTokens.Length < 1 ||
                 queryTokens.Any(t => null != t.QueryToken && t.QueryToken.IsNullOrWhiteSpace()))
                 throw new ArgumentNullException(nameof(queryTokens));
+            if (queryTokens.GroupBy(t => t.ParentQueryToken)
+                .Any(g => g.Count() > 1)) throw new ArgumentException(
+                "There are two queries of children for the same query of parents.", nameof(queryTokens));
 
             _queryTokens = queryTokens;
             _parentKeyName = parentKeyName;

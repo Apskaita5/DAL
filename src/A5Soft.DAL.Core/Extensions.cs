@@ -41,8 +41,12 @@ namespace A5Soft.DAL.Core
         public static string GetDescription(this SqlParam[] parameters)
         {
             if (null == parameters || parameters.Length < 1) return "null";
-            return string.Join("; ", parameters.Select(p => p.ToString()).ToArray());
+
+            // shortened, because it is a part of the exception messages, and a value could be e.g. a whole document
+            return string.Join("; ", parameters.Select(p => Shorten(p?.ToString() ?? "null")));
         }
+
+        private static string Shorten(string text) => text.Length > 1000 ? text.Substring(0, 1000) + "..." : text;
 
         /// <summary>
         /// Executes an SQL query and gets a value of the first column of the first row,

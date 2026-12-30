@@ -59,7 +59,7 @@ namespace A5Soft.DAL.Core.MicroOrm
 
         internal override void SetPrimaryKeyAutoIncrementValue(T instance, long nid)
         {
-            PrimaryKeySetter(instance, (int)nid);
+            PrimaryKeySetter(instance, checked((int)nid));
         }
 
         internal override void LoadPrimaryKeyValue(T instance, LightDataRow row)

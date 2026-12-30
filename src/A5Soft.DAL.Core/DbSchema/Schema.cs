@@ -69,7 +69,7 @@ namespace A5Soft.DAL.Core.DbSchema
         /// (if null, will use all the available schemas)</param>
         public Schema(List<Schema> schemas, Guid[] forExtensions)
         {
-            if (null == schemas) throw new ArgumentNullException(nameof(schemas));
+            if (null == schemas || schemas.Contains(null)) throw new ArgumentNullException(nameof(schemas));
             if (!schemas.Any()) throw new ArgumentException("No schemas to aggregate.", nameof(schemas));
 
             var baseCount = schemas.Count(s => s.ExtensionGuid.IsNullOrWhiteSpace());

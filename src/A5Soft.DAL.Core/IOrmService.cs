@@ -9,9 +9,13 @@ namespace A5Soft.DAL.Core
     /// <summary>
     /// Provides an abstraction over micro ORM functionality for DI.
     /// </summary>
+    /// <remarks>Never save the same instance of a business object again after a failed save (insert, update or delete).
+    /// The save changes the instance at once, i.e. it sets the new primary keys and clears the list of the deleted children,
+    /// and a rollback does not undo that. The next save would silently lose new and deleted children. To retry, e.g. after
+    /// a deadlock, make a copy (incl. the children) before the first attempt and pass the copy to the next one. Otherwise
+    /// load the object again.</remarks>
     public interface IOrmService
     {
-
         /// <summary>
         /// Gets an SqlAgent used by the service, e.g. to initiate a transaction.
         /// </summary>
@@ -22,15 +26,16 @@ namespace A5Soft.DAL.Core
         /// Fetches a business object of type T by its primary key using integrated micro ORM.
         /// </summary>
         /// <typeparam name="T">a type of a business object to fetch</typeparam>
-        /// <param name="id">primary key value</param> 
+        /// <param name="id">primary key value</param>
         /// <param name="cancellationToken">a cancellation token (if any)</param>
+        /// <returns>null if there is no such business object</returns>
         Task<T> FetchEntityAsync<T>(object id, CancellationToken cancellationToken = default) where T : class;
 
         /// <summary>
         /// Fetches a list of child business objects of type T by parent entity id using integrated micro ORM.
         /// </summary>
         /// <typeparam name="T">a type of a (child) business objects to fetch</typeparam>
-        /// <param name="parentId">parent key value</param> 
+        /// <param name="parentId">parent key value; null for those that do not have a parent</param>
         /// <param name="cancellationToken">a cancellation token (if any)</param>
         Task<List<T>> FetchChildEntitiesAsync<T>(object parentId, CancellationToken cancellationToken = default) where T : class;
 
@@ -160,9 +165,11 @@ namespace A5Soft.DAL.Core
         /// </summary>
         /// <typeparam name="T">a type of a business object to load the data for</typeparam>
         /// <param name="instance">an instance of the business object to load the fields for</param>
-        /// <param name="reader">reader for the data that was fetched either by 
+        /// <param name="reader">reader for the data that was fetched either by
         /// <see cref="GetReaderAsync{T}"/>, <see cref="GetReaderByParentAsync{T}"/>
         /// or <see cref="GetReaderForAllAsync{T}"/>.</param>
+        /// <remarks>If the map has lookups that are not cached, use the method with an id instead, because they are fetched
+        /// while the reader is open, i.e. they need a second connection, and fail within a transaction of MySql.</remarks>
         Task LoadObjectFieldsAsync<T>(T instance, ILightDataReader reader) where T : class;
 
         /// <summary>
@@ -216,8 +223,10 @@ namespace A5Soft.DAL.Core
         /// </summary>
         /// <typeparam name="T">a type of a business object to init the data for</typeparam>
         /// <param name="instance">an instance of the business object to init the fields for</param>
-        /// <param name="reader">reader for the data that was fetched by 
+        /// <param name="reader">reader for the data that was fetched by
         /// <see cref="GetInitReaderAsync{T}(SqlParam[], CancellationToken)"/>.</param>
+        /// <remarks>If the map has lookups that are not cached, use the method with parameters instead, because they are fetched
+        /// while the reader is open, i.e. they need a second connection, and fail within a transaction of MySql.</remarks>
         Task InitObjectFieldsAsync<T>(T instance, ILightDataReader reader) where T : class;
 
         /// <summary>
@@ -231,6 +240,7 @@ namespace A5Soft.DAL.Core
         /// fields are not reflected as properties, e.g. operation type, parent id etc.;
         /// this kind of fields shall be insert only; name of a parameter for such a field shall
         /// match database field name</param>
+        /// <remarks>Never save the same instance again after a failed save, see the remarks of <see cref="IOrmService"/>.</remarks>
         Task ExecuteInsertAsync<T>(T instance, string userId = null, SqlParam[] extraParameters = null) where T : class;
 
         /// <summary>
@@ -253,6 +263,11 @@ namespace A5Soft.DAL.Core
         /// <param name="scope">a scope of the update operation; a business objects can define
         /// different update scopes (different collections of properties) as an ENUM
         /// which nicely converts into int.</param>
+        /// <returns>a number of rows updated, without the children; zero means that the object is not saved, i.e. it does not
+        /// exist in the database any more, or nothing belongs to the scope, e.g. because several scopes are combined, but
+        /// the map is not told that they are flags (see <see cref="MicroOrm.Core.OrmIdentityMapBase{T}.ScopeIsFlag"/>)</returns>
+        /// <remarks>A changed child that does not exist in the database any more is silently not saved.
+        /// Never save the same instance again after a failed save, see the remarks of <see cref="IOrmService"/>.</remarks>
         Task<int> ExecuteUpdateAsync<T>(T instance, string userId = null, int? scope = null) where T : class;
 
         /// <summary>
@@ -282,6 +297,10 @@ namespace A5Soft.DAL.Core
         /// </summary>
         /// <typeparam name="T">a type of a business object to delete</typeparam>
         /// <param name="instance">an instance of the business object to delete</param>
+        /// <param name="skipIfNoPrimaryKey">whether to do nothing if the object does not have a primary key,
+        /// i.e. is not saved yet; otherwise it is an exception</param>
+        /// <returns>a number of rows deleted</returns>
+        /// <remarks>The children are not deleted, unless the database does it (ON DELETE CASCADE).</remarks>
         Task<int> ExecuteDeleteAsync<T>(T instance, bool skipIfNoPrimaryKey = false) where T : class;
 
         /// <summary>
@@ -289,6 +308,8 @@ namespace A5Soft.DAL.Core
         /// </summary>
         /// <typeparam name="T">a type of a business object to delete</typeparam>
         /// <param name="primaryKey">a primary key value of the business object to delete</param>
+        /// <returns>a number of rows deleted</returns>
+        /// <remarks>The children are not deleted, unless the database does it (ON DELETE CASCADE).</remarks>
         Task<int> ExecuteDeleteAsync<T>(object primaryKey) where T : class;
     }
 }

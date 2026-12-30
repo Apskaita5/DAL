@@ -47,7 +47,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             var builderFieldInfo = staticFieldsInfo.FirstOrDefault(f => f.FieldType == typeof(EntityMapBuilder<T>));
             if (null != builderFieldInfo)
             {
-                var maps = ((EntityMapBuilder<T>)builderFieldInfo.GetValue(null)).Settings.CreateMaps();
+                var maps = ((EntityMapBuilder<T>)GetMap(builderFieldInfo)).Settings.CreateMaps();
 
                 _identity = maps.Identity;
                 _fields = maps.Fields;
@@ -70,18 +70,20 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                 var identityFieldInfo = staticFieldsInfo.FirstOrDefault(f =>
                 typeof(OrmIdentityMapBase<T>).IsAssignableFrom(f.FieldType));
                 if (null == identityFieldInfo) throw new NotSupportedException(
-                    $"Type {typeof(T).FullName} does not support micro ORM functionality.");
+                    $"Type {typeof(T).FullName} does not support micro ORM functionality, because {(mapType ?? typeof(T)).FullName}"
+                    + " has neither an EntityMapBuilder nor an identity map for it. If its map is in another class,"
+                    + " add the class to the custom maps of the ORM service.");
 
-                _identity = (OrmIdentityMapBase<T>)identityFieldInfo.GetValue(null);
+                _identity = (OrmIdentityMapBase<T>)GetMap(identityFieldInfo);
 
                 _fields = staticFieldsInfo.Where(f => typeof(OrmFieldMapBase<T>).IsAssignableFrom(f.FieldType))
-                    .Select(f => (OrmFieldMapBase<T>)f.GetValue(null)).ToList();
+                    .Select(f => (OrmFieldMapBase<T>)GetMap(f)).ToList();
                 _lookupFields = staticFieldsInfo.Where(f => typeof(OrmLookupFieldMapBase<T>).IsAssignableFrom(f.FieldType))
-                    .Select(f => (OrmLookupFieldMapBase<T>)f.GetValue(null)).ToList();
+                    .Select(f => (OrmLookupFieldMapBase<T>)GetMap(f)).ToList();
                 _children = staticFieldsInfo.Where(f => typeof(IChildMap<T>).IsAssignableFrom(f.FieldType))
-                    .Select(f => (IChildMap<T>)f.GetValue(null)).ToList();
+                    .Select(f => (IChildMap<T>)GetMap(f)).ToList();
                 _childListQueries = staticFieldsInfo.Where(f => typeof(IChildListQueryMap<T>).IsAssignableFrom(f.FieldType))
-                   .Select(f => (IChildListQueryMap<T>)f.GetValue(null)).ToList();
+                   .Select(f => (IChildListQueryMap<T>)GetMap(f)).ToList();
             }
 
             if (_fields.Count < 1 && _lookupFields.Count < 1) throw new NotSupportedException(
@@ -108,7 +110,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                 PrimaryKeyUpdateWhereParamName = null;
                 for (int i = 0; i < _paramNameCandidates.Length; i++)
                 {
-                    if (!_fields.Any(f => f.DbFieldName.EqualsByConvention(_paramNameCandidates[i])))
+                    if (!_fields.Any(f => f.DbFieldName.EqualsByConvention(_paramNameCandidates[i]))
+                        && !_lookupFields.Any(f => f.DbFieldName.EqualsByConvention(_paramNameCandidates[i])))
                     {
                         PrimaryKeyUpdateWhereParamName = _paramNameCandidates[i];
                         break;
@@ -157,6 +160,12 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// Gets a value indicating whether a primary key value could be updated manually by user.
         /// </summary>
         public bool PrimaryKeyUpdatable => !_identity.PrimaryKeyAutoIncrement && _identity.PrimaryKeyUpdatable;
+
+        /// <summary>
+        /// Gets a value indicating whether the business object is a query result,
+        /// i.e. does not have a table and a primary key.
+        /// </summary>
+        internal bool IsQueryResult => _identity is IdentityMapQueryResult<T>;
 
         /// <summary>
         /// Gets a fetch query token if custom query should be used.
@@ -252,12 +261,30 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             SqlParam[] extraParameters)
         {
             if (null == insertStatementFactory) throw new ArgumentNullException(nameof(insertStatementFactory));
+            if (true == extraParameters?.Contains(null)) throw new ArgumentNullException(nameof(extraParameters));
 
             // names of the extra parameters are a part of the statement
             var key = null == extraParameters ? string.Empty
                 : string.Join(",", extraParameters.Select(p => p.Name.Trim()));
 
-            return _insertStatements.GetOrAdd(key, _ => insertStatementFactory(this, extraParameters));
+            return _insertStatements.GetOrAdd(key, _ =>
+            {
+                CheckColumns(GetFieldsForInsert()
+                    .Concat((extraParameters ?? Array.Empty<SqlParam>()).Select(p => p.Name.Trim())));
+                return insertStatementFactory(this, extraParameters);
+            });
+        }
+
+        /// <summary>
+        /// Checks that every column is only saved once, otherwise the message of the database would not say what is wrong.
+        /// </summary>
+        private static void CheckColumns(IEnumerable<string> columns)
+        {
+            var duplicate = columns.GroupBy(c => c, StringComparer.OrdinalIgnoreCase)
+                .FirstOrDefault(g => g.Count() > 1);
+            if (null != duplicate) throw new InvalidOperationException(
+                $"Column {duplicate.Key} of {typeof(T).FullName} is saved twice, i.e. it is mapped by two fields"
+                + " or it is a field and an extra parameter (e.g. the parent id, which should not be mapped as a field).");
         }
 
         /// <summary>
@@ -285,10 +312,17 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             if (!scope.HasValue)
             {
                 if (_defaultUpdateStatement.IsNullOrWhiteSpace())
+                {
+                    CheckColumns(GetFieldsForUpdate(null));
                     _defaultUpdateStatement = updateStatementFactory(this, null);
+                }
                 return _defaultUpdateStatement;
             }
-            return _updateStatements.GetOrAdd(scope.Value, _ => updateStatementFactory(this, scope));
+            return _updateStatements.GetOrAdd(scope.Value, _ =>
+            {
+                CheckColumns(GetFieldsForUpdate(scope));
+                return updateStatementFactory(this, scope);
+            });
         }
         #endregion
 
@@ -507,6 +541,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <param name="instance">an instance of business object to clear the primary key value for</param>
         public void DeletePrimaryKey(T instance)
         {
+            if (null == instance) throw new ArgumentNullException(nameof(instance));
+
             _identity.DeletePrimaryKey(instance);
         }
 
@@ -522,6 +558,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// </summary>
         public async Task<T> LoadInstanceAsync(LightDataRow row, OrmServiceLookupResolver lookupResolver)
         {
+            if (null == row) throw new ArgumentNullException(nameof(row));
+
             var result = _identity.CreateInstance();
             await LoadValuesAsync(result, row, lookupResolver)
                 .ConfigureAwait(false);
@@ -536,6 +574,9 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// a query defined by <see cref="FetchQueryToken"/></param>
         public async Task LoadValuesAsync(T instance, LightDataRow row, OrmServiceLookupResolver lookupResolver)
         {
+            if (null == instance) throw new ArgumentNullException(nameof(instance));
+            if (null == row) throw new ArgumentNullException(nameof(row));
+
             if (!_identity.PrimaryKeyPropName.IsNullOrWhiteSpace())
                 _identity.LoadPrimaryKeyValue(instance, row);
             foreach (var f in _readFields) f.LoadValue(instance, row);
@@ -549,6 +590,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// </summary>
         public async Task<T> LoadInstanceAsync(ILightDataReader reader, OrmServiceLookupResolver lookupResolver)
         {
+            if (null == reader) throw new ArgumentNullException(nameof(reader));
+
             var result = _identity.CreateInstance();
             await LoadValuesAsync(result, reader, lookupResolver)
                 .ConfigureAwait(false);
@@ -561,27 +604,42 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <param name="instance">an instance of business object to load the values for</param>
         /// <param name="reader">reader for data fetched from the database by an autogenerated fetch query or
         /// a query defined by <see cref="FetchQueryToken"/></param>
-        public Task LoadValuesAsync(T instance, ILightDataReader reader, OrmServiceLookupResolver lookupResolver)
+        public async Task LoadValuesAsync(T instance, ILightDataReader reader, OrmServiceLookupResolver lookupResolver)
         {
-            return LoadValuesAsync(instance, reader, GetReadColumns(reader), lookupResolver);
+            if (null == instance) throw new ArgumentNullException(nameof(instance));
+            if (null == reader) throw new ArgumentNullException(nameof(reader));
+
+            var lookups = new List<Func<Task>>();
+            ReadValues(instance, reader, GetReadColumns(reader), lookupResolver, lookups);
+            await FetchLookupsAsync(lookups).ConfigureAwait(false);
         }
 
         /// <summary>
-        /// Loads a business object field values using data fetched from the database.
+        /// Loads a business object field values from the current row, except for the lookups.
         /// </summary>
         /// <param name="instance">an instance of business object to load the values for</param>
         /// <param name="reader">data fetched from the database</param>
         /// <param name="columns">columns of the fields, see <see cref="GetReadColumns"/></param>
         /// <param name="lookupResolver">a resolver for lookup values</param>
-        internal async Task LoadValuesAsync(T instance, ILightDataReader reader, int[] columns,
-            OrmServiceLookupResolver lookupResolver)
+        /// <param name="lookups">a list to add the lookups to, see <see cref="FetchLookupsAsync"/></param>
+        internal void ReadValues(T instance, ILightDataReader reader, int[] columns,
+            OrmServiceLookupResolver lookupResolver, List<Func<Task>> lookups)
         {
             if (!_identity.PrimaryKeyPropName.IsNullOrWhiteSpace())
                 _identity.LoadPrimaryKeyValue(instance, reader);
             for (int i = 0; i < _readFields.Length; i++) _readFields[i].LoadValue(instance, reader, columns[i]);
-            foreach (var f in _readLookupFields)
-                await f.SetValueAsync(instance, reader, lookupResolver)
-                    .ConfigureAwait(false);
+            foreach (var f in _readLookupFields) lookups.Add(f.ReadLookup(instance, reader, lookupResolver));
+        }
+
+        /// <summary>
+        /// Fetches the lookups of all the rows that have been read. Should be called after the reader is closed: a lookup that is
+        /// not cached needs a query, i.e. a second connection (all of them could be taken by the callers that wait for one)
+        /// or, within a transaction, the same connection, which the reader still uses.
+        /// </summary>
+        /// <param name="lookups">methods that fetch and set the lookups</param>
+        internal static async Task FetchLookupsAsync(List<Func<Task>> lookups)
+        {
+            foreach (var fetchLookup in lookups) await fetchLookup().ConfigureAwait(false);
         }
 
         /// <summary>
@@ -603,7 +661,10 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         internal async Task<List<T>> LoadListAsync(ILightDataReader reader, OrmServiceLookupResolver lookupResolver,
             CancellationToken ct)
         {
+            if (null == reader) throw new ArgumentNullException(nameof(reader));
+
             var result = new List<T>();
+            var lookups = new List<Func<Task>>();
 
             try
             {
@@ -615,8 +676,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                     if (null == columns) columns = GetReadColumns(reader);
 
                     var item = _identity.CreateInstance();
-                    await LoadValuesAsync(item, reader, columns, lookupResolver)
-                        .ConfigureAwait(false);
+                    ReadValues(item, reader, columns, lookupResolver, lookups);
                     result.Add(item);
                 }
             }
@@ -624,6 +684,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             {
                 await reader.CloseAsync().ConfigureAwait(false);
             }
+
+            await FetchLookupsAsync(lookups).ConfigureAwait(false);
 
             return result;
         }
@@ -641,7 +703,10 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         internal async Task<Dictionary<TKey, List<T>>> LoadListsByParentAsync<TKey>(ILightDataReader reader,
             string parentKeyName, OrmServiceLookupResolver lookupResolver, CancellationToken ct)
         {
+            if (null == reader) throw new ArgumentNullException(nameof(reader));
+
             var result = new Dictionary<TKey, List<T>>();
+            var lookups = new List<Func<Task>>();
 
             try
             {
@@ -659,23 +724,26 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                     }
 
                     var item = _identity.CreateInstance();
-                    await LoadValuesAsync(item, reader, columns, lookupResolver)
-                        .ConfigureAwait(false);
+                    ReadValues(item, reader, columns, lookupResolver, lookups);
 
                     var parentKey = readParentKey(reader, parentKeyColumn);
+                    if (null == parentKey) throw new InvalidOperationException(
+                        $"{typeof(T).FullName} does not have a parent, because its column {parentKeyName} is null.");
                     if (!result.TryGetValue(parentKey, out var siblings))
                     {
                         siblings = new List<T>();
                         result.Add(parentKey, siblings);
                     }
                     siblings.Add(item);
-                    AfterLoad(item);
                 }
             }
             finally
             {
                 await reader.CloseAsync().ConfigureAwait(false);
             }
+
+            await FetchLookupsAsync(lookups).ConfigureAwait(false);
+            foreach (var siblings in result.Values) AfterLoad(siblings);
 
             return result;
         }
@@ -685,6 +753,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// </summary>
         public async Task<T> InitInstanceAsync(LightDataRow row, OrmServiceLookupResolver lookupResolver)
         {
+            if (null == row) throw new ArgumentNullException(nameof(row));
+
             var result = _identity.CreateInstance();
             await InitValuesAsync(result, row, lookupResolver)
                 .ConfigureAwait(false);
@@ -698,6 +768,9 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <param name="row">data fetched from the database by a query defined by <see cref="InitQueryToken"/></param>
         public async Task InitValuesAsync(T instance, LightDataRow row, OrmServiceLookupResolver lookupResolver)
         {
+            if (null == instance) throw new ArgumentNullException(nameof(instance));
+            if (null == row) throw new ArgumentNullException(nameof(row));
+
             foreach (var f in _initFields) f.LoadValue(instance, row);
             foreach (var f in _initLookupFields)
                 await f.SetValueAsync(instance, row, lookupResolver)
@@ -709,6 +782,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// </summary>
         public async Task<T> InitInstanceAsync(ILightDataReader reader, OrmServiceLookupResolver lookupResolver)
         {
+            if (null == reader) throw new ArgumentNullException(nameof(reader));
+
             var result = _identity.CreateInstance();
             await InitValuesAsync(result, reader, lookupResolver)
                 .ConfigureAwait(false);
@@ -723,10 +798,30 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// by a query defined by <see cref="InitQueryToken"/></param>
         public async Task InitValuesAsync(T instance, ILightDataReader reader, OrmServiceLookupResolver lookupResolver)
         {
+            if (null == instance) throw new ArgumentNullException(nameof(instance));
+            if (null == reader) throw new ArgumentNullException(nameof(reader));
+
+            var lookups = new List<Func<Task>>();
+            ReadInitValues(instance, reader, lookupResolver, lookups);
+            await FetchLookupsAsync(lookups).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Initializes a business object field values from the current row, except for the lookups.
+        /// </summary>
+        /// <param name="instance">an instance of business object to initialize the values for</param>
+        /// <param name="reader">data fetched from the database</param>
+        /// <param name="lookupResolver">a resolver for lookup values</param>
+        /// <param name="lookups">a list to add the lookups to, see <see cref="FetchLookupsAsync"/></param>
+        internal void ReadInitValues(T instance, ILightDataReader reader, OrmServiceLookupResolver lookupResolver,
+            List<Func<Task>> lookups)
+        {
+            if (null == instance) throw new ArgumentNullException(nameof(instance));
+            if (null == reader) throw new ArgumentNullException(nameof(reader));
+
             foreach (var f in _initFields) f.LoadValue(instance, reader);
             foreach (var f in _initLookupFields)
-                await f.SetValueAsync(instance, reader, lookupResolver)
-                    .ConfigureAwait(false);
+                lookups.Add(f.ReadLookup(instance, reader, lookupResolver));
         }
 
         // CHILD FIELDS
@@ -739,6 +834,9 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <param name="ct">a cancellation token (if any)</param>
         public async Task LoadChildren(T instance, IOrmService service, CancellationToken ct = default)
         {
+            if (null == instance) throw new ArgumentNullException(nameof(instance));
+            if (null == service) throw new ArgumentNullException(nameof(service));
+
             var primaryKey = _identity.GetPrimaryKey(instance);
             foreach (var child in _children)
             {
@@ -809,6 +907,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <param name="service">a MicroOrm service to use for saving data</param>
         public async Task SaveChildrenAsync(T instance, string userId, int? scope, IOrmService service)
         {
+            if (null == instance) throw new ArgumentNullException(nameof(instance));
+
             var primaryKey = _identity.GetPrimaryKey(instance);
             foreach (var child in _children)
             {
@@ -832,12 +932,20 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <param name="instance"></param>
         public void UpdatePrimaryKey(T instance)
         {
+            if (null == instance) throw new ArgumentNullException(nameof(instance));
+
             if (!_identity.PrimaryKeyAutoIncrement)
                 _identity.UpdatePrimaryKey(instance);
             else
                 throw new InvalidOperationException($"Primary key for entity of type {typeof(T).FullName} is autoincremented (cannot be updated).");
         }
 
+
+        private static object GetMap(FieldInfo field)
+        {
+            return field.GetValue(null) ?? throw new InvalidOperationException(
+                $"{field.DeclaringType.FullName}.{field.Name} is null. A map is created by a static initializer.");
+        }
 
         private static IEnumerable<FieldInfo> GetStaticFields(Type mapType)
         {

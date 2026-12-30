@@ -20,15 +20,23 @@ namespace A5Soft.DAL.Core
         private readonly AsyncLocal<ActiveTransaction> _asyncTransaction = new AsyncLocal<ActiveTransaction>();
         private ActiveTransaction _instanceTransaction;
         private int _queryTimeOut = DefaultQueryTimeOut;
+        // shared by an agent and its copies, null if there is no server or nobody wants to know
+        private readonly HealthMonitor _health;
 
 
         /// <inheritdoc />
         protected AdoNetAgentBase(string baseConnectionString, bool allowEmptyConnString,
-            string databaseName, ISqlDictionary sqlDictionary)
-            : base(baseConnectionString, allowEmptyConnString, databaseName, sqlDictionary) { }
+            string databaseName, ISqlDictionary sqlDictionary, Action<HealthCheckResult> healthChangeHandler)
+            : base(baseConnectionString, allowEmptyConnString, databaseName, sqlDictionary, healthChangeHandler)
+        {
+            if (null != healthChangeHandler && !IsFileBased) _health = new HealthMonitor(ReportHealthChange);
+        }
 
         /// <inheritdoc />
-        protected AdoNetAgentBase(AdoNetAgentBase agentToClone) : base(agentToClone) { }
+        protected AdoNetAgentBase(AdoNetAgentBase agentToClone) : base(agentToClone)
+        {
+            _health = agentToClone._health;
+        }
 
 
         #region Methods That Depend On The Database
@@ -66,6 +74,14 @@ namespace A5Soft.DAL.Core
         protected abstract SqlException ToSqlException(Exception exception, string statement);
 
         /// <summary>
+        /// Checks if a query failed because of the server, e.g. a timeout or a deadlock. Should return false
+        /// for the errors of the application, e.g. a duplicate key. Used to monitor the health of the server.
+        /// </summary>
+        /// <param name="exception">an exception of the ADO.NET provider</param>
+        /// <remarks>A lost connection is recognized without it, see <see cref="ConnectionState.Broken"/>.</remarks>
+        protected virtual bool IsServerTrouble(Exception exception) => false;
+
+        /// <summary>
         /// Adds a parameter to the command. Override it, if the provider needs e.g. an explicit type of the parameter.
         /// </summary>
         /// <param name="command">a command to add the parameter to</param>
@@ -97,7 +113,8 @@ namespace A5Soft.DAL.Core
         /// <inheritdoc />
         public override async Task TestConnectionAsync()
         {
-            await CloseAsync(await OpenConnectionAsync().ConfigureAwait(false)).ConfigureAwait(false);
+            await CloseAsync(await OpenMonitoredAsync().ConfigureAwait(false))
+                .ConfigureAwait(false);
         }
 
         #region Transactions
@@ -117,6 +134,11 @@ namespace A5Soft.DAL.Core
             /// (some of them also when the database aborts the transaction, e.g. after a deadlock).
             /// </summary>
             public DbConnection Connection { get; }
+
+            /// <summary>
+            /// The exception because of which the transaction cannot be continued (if any), see <see cref="IsTransactionAborted"/>.
+            /// </summary>
+            public Exception AbortedBy { get; set; }
 
             public bool IsCompleted => null == Transaction.Connection;
         }
@@ -138,10 +160,12 @@ namespace A5Soft.DAL.Core
         /// <inheritdoc />
         protected override async Task<object> TransactionBeginAsync(CancellationToken cancellationToken)
         {
-            var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+            var connection = await OpenMonitoredAsync(cancellationToken)
+                .ConfigureAwait(false);
             try
             {
-                return await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+                return await connection.BeginTransactionAsync(cancellationToken)
+                    .ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -164,13 +188,20 @@ namespace A5Soft.DAL.Core
         }
 
         /// <inheritdoc />
+        protected override void TransactionPartFailed(Exception exception)
+            => CurrentTransaction.AbortedBy ??= exception;
+
+        /// <inheritdoc />
         protected override async Task TransactionCommitAsync()
         {
             var current = CurrentTransaction;
 
+            var transaction = GetActiveTransaction();
+
             try
             {
-                await current.Transaction.CommitAsync().ConfigureAwait(false);
+                await transaction.CommitAsync()
+                    .ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -253,7 +284,8 @@ namespace A5Soft.DAL.Core
                 for (int i = 0; i < queries.Length; i++)
                 {
                     result[i] = await ExecuteAsync(connection, transaction, statements[i], queries[i].Parameters,
-                        command => ReadTableAsync(command, cancellationToken)).ConfigureAwait(false);
+                        command => ReadTableAsync(command, cancellationToken), QueryStarted())
+                    .ConfigureAwait(false);
                 }
                 return result;
             }, cancellationToken);
@@ -273,8 +305,11 @@ namespace A5Soft.DAL.Core
         {
             if (sqlQuery.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(sqlQuery));
 
+            var started = QueryStarted();
             var transaction = GetActiveTransaction();
-            var connection = transaction?.Connection ?? await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+            var connection = transaction?.Connection ??
+                await OpenMonitoredAsync(cancellationToken)
+                .ConfigureAwait(false);
 
             DbCommand command = null;
             var success = false;
@@ -283,11 +318,12 @@ namespace A5Soft.DAL.Core
                 command = CreateCommand(connection, transaction, sqlQuery, parameters);
                 var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
                 success = true;
-                return new AdoNetDataReader(reader, command, connection, null != transaction);
+                _health?.QueryFinished(sqlQuery, started);
+                return new AdoNetDataReader(reader, command, connection, null != transaction, this, parameters);
             }
             catch (Exception ex)
             {
-                ThrowIfSqlException(ex, sqlQuery, parameters);
+                OnQueryFailed(ex, connection, sqlQuery, parameters);
                 throw;
             }
             finally
@@ -387,6 +423,9 @@ namespace A5Soft.DAL.Core
         protected internal virtual DbCommand CreateCommand(DbConnection connection, DbTransaction transaction,
             string statement, SqlParam[] parameters)
         {
+            if (true == parameters?.Contains(null)) throw new ArgumentException(
+                $"One of the parameters is null: {parameters.GetDescription()}.", nameof(parameters));
+
             var result = connection.CreateCommand();
             result.Transaction = transaction;
             result.CommandTimeout = ToSeconds(QueryTimeOut);
@@ -411,6 +450,47 @@ namespace A5Soft.DAL.Core
             catch (Exception) { }
         }
 
+        /// <summary>
+        /// Opens a connection and tells the health monitor when it starts and ends.
+        /// </summary>
+        private Task<DbConnection> OpenMonitoredAsync(CancellationToken ct = default)
+        {
+            return null == _health ? OpenConnectionAsync(ct) : OpenAsync(ct);
+
+            async Task<DbConnection> OpenAsync(CancellationToken token)
+            {
+                _health.OpenStarted();
+                try
+                {
+                    var result = await OpenConnectionAsync(token).ConfigureAwait(false);
+                    _health.OpenSucceeded(result);
+                    return result;
+                }
+                catch (Exception ex)
+                {
+                    _health.OpenFailed(ex, token.IsCancellationRequested);
+                    throw;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Gets the current time for the health monitor; zero if nobody measures it.
+        /// </summary>
+        private long QueryStarted() => _health?.QueryStarted() ?? 0;
+
+        /// <summary>
+        /// Tells the health monitor about the error if it means trouble with the server, then does the same as
+        /// <see cref="ThrowIfSqlException"/>. Should be invoked before closing the connection, because its state
+        /// shows if it was lost.
+        /// </summary>
+        internal void OnQueryFailed(Exception exception, DbConnection connection, string statement, SqlParam[] parameters)
+        {
+            if (null != _health && (connection.State == ConnectionState.Broken || IsServerTrouble(exception)))
+                _health.QueryFailed(exception);
+            ThrowIfSqlException(exception, statement, parameters);
+        }
+
         private static int ToSeconds(int milliseconds)
         {
             // zero is not used, because it means "do not wait for a lock" for some of the SQLite providers
@@ -421,19 +501,27 @@ namespace A5Soft.DAL.Core
         {
             var current = CurrentTransaction;
 
-            if (true == current?.IsCompleted) throw new InvalidOperationException(
-                "The transaction is already completed or aborted by the database. "
-                + "A task that is started within a transaction should also be awaited within it.");
+            if (null != current && (current.IsCompleted || null != current.AbortedBy)) throw new InvalidOperationException(
+                "The transaction is already completed or aborted, e.g. by a deadlock. An exception should not be caught within"
+                + " a transaction, and a task that is started within it should also be awaited within it.", current.AbortedBy);
 
             return current?.Transaction;
         }
+
+        /// <summary>
+        /// Checks if the database has rolled back the whole transaction because of the exception, e.g. after a deadlock,
+        /// but the provider does not notice it, i.e. the next statements would be executed and saved without a transaction.
+        /// By default false.
+        /// </summary>
+        /// <param name="exception">an exception of a statement</param>
+        protected virtual bool IsTransactionAborted(SqlException exception) => false;
 
         private async Task<T> UseConnectionAsync<T>(Func<DbConnection, DbTransaction, Task<T>> method, CancellationToken ct)
         {
             var transaction = GetActiveTransaction();
             if (null != transaction) return await method(transaction.Connection, transaction).ConfigureAwait(false);
 
-            var connection = await OpenConnectionAsync(ct).ConfigureAwait(false);
+            var connection = await OpenMonitoredAsync(ct).ConfigureAwait(false);
             try
             {
                 return await method(connection, null).ConfigureAwait(false);
@@ -449,23 +537,29 @@ namespace A5Soft.DAL.Core
         {
             if (statement.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(statement));
 
+            // before opening the connection, i.e. the time that the caller waits
+            var started = QueryStarted();
+
             return UseConnectionAsync((connection, transaction) =>
-                ExecuteAsync(connection, transaction, statement, parameters, method), ct);
+                ExecuteAsync(connection, transaction, statement, parameters, method, started), ct);
         }
 
         private async Task<T> ExecuteAsync<T>(DbConnection connection, DbTransaction transaction, string statement,
-            SqlParam[] parameters, Func<DbCommand, Task<T>> method)
+            SqlParam[] parameters, Func<DbCommand, Task<T>> method, long started = 0)
         {
             try
             {
                 using (var command = CreateCommand(connection, transaction, statement, parameters))
                 {
-                    return await method(command).ConfigureAwait(false);
+                    var result = await method(command)
+                        .ConfigureAwait(false);
+                    _health?.QueryFinished(statement, started);
+                    return result;
                 }
             }
             catch (Exception ex)
             {
-                ThrowIfSqlException(ex, statement, parameters);
+                OnQueryFailed(ex, connection, statement, parameters);
                 throw;
             }
         }
@@ -478,7 +572,10 @@ namespace A5Soft.DAL.Core
         {
             var actualException = (exception as AggregateException)?.Flatten().InnerExceptions[0] ?? exception;
             var result = ToSqlException(actualException, $"{statement} Parameters: {parameters.GetDescription()}");
-            if (null != result) throw result;
+            if (null == result) return;
+
+            if (IsTransactionInProgress && IsTransactionAborted(result)) CurrentTransaction.AbortedBy = result;
+            throw result;
         }
 
         private static async Task<LightDataTable> ReadTableAsync(DbCommand command, CancellationToken ct)

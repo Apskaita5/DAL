@@ -68,6 +68,9 @@ namespace A5Soft.DAL.Core.MicroOrm.Fluent
         internal void CreateMap(EntityMaps<T> maps)
         {
             var propInfo = _property.GetPropInfo();
+            if (null == _isNew) throw new InvalidOperationException(
+                $"{typeof(T).Name}.{propInfo.Name} needs SavedWithParent.");
+
             maps.Children.Add(new ChildMap<T, TChild>(propInfo.Name, !_required, _property.Compile(),
                 ColumnLoader.CompileSetter<T, TChild>(propInfo), _isNew, _persistenceType ?? FieldPersistenceType.CRUD,
                 _updateScope));

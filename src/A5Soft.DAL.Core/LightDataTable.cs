@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.Common;
+using System.Linq;
 using System.Runtime.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
@@ -153,11 +154,15 @@ namespace A5Soft.DAL.Core
         public DataTable ToDataTable()
         {
             var result = new DataTable();
-            foreach (var col in Columns)
+            for (int i = 0; i < Columns.Count; i++)
             {
-                result.Columns.Add(new DataColumn(col.ColumnName, col.DataType)
+                // e.g. SELECT * of a join; a DataTable needs unique names, i.e. id, id1, id2 (the same as DbDataAdapter)
+                var name = Columns[i].ColumnName;
+                for (int n = 1; result.Columns.Contains(name); n++) name = Columns[i].ColumnName + n;
+
+                result.Columns.Add(new DataColumn(name, GetValueType(i))
                 {
-                    Caption = col.Caption
+                    Caption = Columns[i].Caption
                 });
             }
             foreach (var row in Rows)
@@ -169,6 +174,21 @@ namespace A5Soft.DAL.Core
                 }
             }
             return result;
+        }
+
+        /// <summary>
+        /// Gets a type that all the values of the column have. It could differ from the type of the column, because SQLite
+        /// only knows the type of the first value, e.g. 5 is long and 12.5 is double in the same DECIMAL field.
+        /// </summary>
+        private Type GetValueType(int columnIndex)
+        {
+            var columnType = Columns[columnIndex].DataType;
+            var types = Rows.Where(r => !r.IsNull(columnIndex)).Select(r => r.GetFieldType(columnIndex))
+                .Distinct().ToList();
+
+            if (columnType == typeof(object) || types.All(t => t == columnType)) return columnType;
+            if (types.Count == 1) return types[0];
+            return types.All(t => t == typeof(long) || t == typeof(double)) ? typeof(double) : typeof(object);
         }
 
         private void Load(LightDataTableProxy proxy)

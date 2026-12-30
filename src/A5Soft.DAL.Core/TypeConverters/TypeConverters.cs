@@ -1468,6 +1468,12 @@ namespace A5Soft.DAL.Core.TypeConverters
                 result = (long)decimalVal;
                 return true;
             }
+            // e.g. SQLite returns ROUND as a floating point number; whole numbers of up to 15 digits are always exact
+            if (value is double doubleVal && Math.Abs(doubleVal) < 1e15 && Math.Truncate(doubleVal) == doubleVal)
+            {
+                result = (long)doubleVal;
+                return true;
+            }
 
             result = 0;
             return false;

@@ -340,6 +340,8 @@ namespace A5Soft.DAL.Core
         public byte[] GetByteArray(int i)
         {
             var value = GetValueForCast(i, false);
+            // a reader returns a new array every time, only a row has to copy its value (performance fix)
+            if (value is byte[] array && this is ILightDataReader) return array;
             if (value.TryConvertByteArray(out byte[] result)) return result;
             throw new ConversionException(value, typeof(byte[]), i);
         }

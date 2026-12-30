@@ -1,4 +1,5 @@
-﻿using System.Data.Common;
+﻿using System;
+using System.Data.Common;
 using System.Threading.Tasks;
 
 namespace A5Soft.DAL.Core
@@ -10,13 +11,21 @@ namespace A5Soft.DAL.Core
     {
         private readonly DbCommand _command;
         private readonly DbConnection _connection;
+        private readonly AdoNetAgentBase _agent;
+        private readonly SqlParam[] _parameters;
 
-        public AdoNetDataReader(DbDataReader reader, DbCommand command, DbConnection connection, bool isTransaction)
+        public AdoNetDataReader(DbDataReader reader, DbCommand command, DbConnection connection, bool isTransaction,
+            AdoNetAgentBase agent, SqlParam[] parameters)
             : base(reader, isTransaction)
         {
             _command = command;
             _connection = connection;
+            _agent = agent;
+            _parameters = parameters;
         }
+
+        protected override void ThrowIfSqlException(Exception exception)
+            => _agent.OnQueryFailed(exception, _connection, _command.CommandText, _parameters);
 
         protected override async Task CloseReaderAsync()
         {

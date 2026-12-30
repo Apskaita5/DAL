@@ -8,6 +8,9 @@ namespace A5Soft.DAL.Core.MicroOrm
     /// <summary>
     /// A lookup service for ORM sevice injection.
     /// </summary>
+    /// <remarks>If FetchLookupAsync returns null for an id that exists, e.g. because the cache is not up to date, the property
+    /// becomes null and is saved as NULL the next time, i.e. the reference is lost. Therefore read the lookup from
+    /// the database again before returning null, and make the lookups that cannot be null Required.</remarks>
     public interface ILookupResolver
     {
         /// <summary>

@@ -6,7 +6,9 @@ using System.Collections.Generic;
 using System.Data;
 using System.Data.Common;
 using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -32,7 +34,20 @@ namespace A5Soft.DAL.MySql
         /// <param name="databaseName">a name of the database to use (if any)</param>
         /// <param name="sqlDictionary">an implementation of SQL dictionary to use (if any)</param>
         public MySqlAgent(string baseConnectionString, string databaseName, ISqlDictionary sqlDictionary)
-            : base(baseConnectionString, false, databaseName, sqlDictionary) { }
+            : this(baseConnectionString, databaseName, sqlDictionary, null) { }
+
+        /// <summary>
+        /// Initializes a new MySqlAgent instance that reports changes of the health of the server.
+        /// </summary>
+        /// <param name="baseConnectionString">see the other constructor</param>
+        /// <param name="databaseName">a name of the database to use (if any)</param>
+        /// <param name="sqlDictionary">an implementation of SQL dictionary to use (if any)</param>
+        /// <param name="healthChangeHandler">a method to invoke once when the health of the server drops and
+        /// once when it recovers (if any). Can be invoked by several threads at once and hold up a query,
+        /// i.e. should be thread safe and fast. Its exceptions are ignored.</param>
+        public MySqlAgent(string baseConnectionString, string databaseName, ISqlDictionary sqlDictionary,
+            Action<HealthCheckResult> healthChangeHandler)
+            : base(baseConnectionString, false, databaseName, sqlDictionary, healthChangeHandler) { }
 
         /// <summary>
         /// Clones a MySqlAgent instance.
@@ -110,6 +125,11 @@ namespace A5Soft.DAL.MySql
         /// <inheritdoc />
         protected override SqlException ToSqlException(Exception exception, string statement)
         {
+            // the connector does not convert these if the connection is lost while the rows are read
+            if (exception is IOException || exception is SocketException || exception is MySqlProtocolException)
+                return new SqlException($"The connection to the MySql server is lost. {exception.Message}",
+                    0, statement, exception);
+
             if (!(exception is MySqlException ex)) return null;
 
             switch (ex.ErrorCode)
@@ -125,6 +145,26 @@ namespace A5Soft.DAL.MySql
                         + $" Number={ex.Number}; SqlState={ex.SqlState}; Message='{ex.Message}'{Environment.NewLine}"
                         + $"SQL statement/query that caused the exception:{Environment.NewLine}{statement}",
                         ex.Number, statement, ex);
+            }
+        }
+
+        /// <inheritdoc />
+        protected override bool IsTransactionAborted(SqlException exception)
+            => exception.Code == (int)MySqlErrorCode.LockDeadlock;
+
+        /// <inheritdoc />
+        protected override bool IsServerTrouble(Exception exception)
+        {
+            switch ((exception as MySqlException)?.ErrorCode)
+            {
+                case MySqlErrorCode.CommandTimeoutExpired:
+                case MySqlErrorCode.LockWaitTimeout:
+                case MySqlErrorCode.LockDeadlock:
+                case MySqlErrorCode.DiskFull:
+                case MySqlErrorCode.ServerShutdown:
+                    return true;
+                default:
+                    return false;   // duplicate key, syntax error, cancelled by the caller etc.
             }
         }
 

@@ -72,10 +72,12 @@ namespace A5Soft.DAL.Core.SqlDictionary
             }
 
             if (!_tokenDictionary.TryGetValue(sqlAgent.SqlImplementationId, out var dictionaryForSqlAgent))
-                throw new InvalidOperationException($"SQL query dictionary is not available for SQL implementation {sqlAgent.Name}.");
+                throw new InvalidOperationException("SQL query dictionary is not available for SQL implementation"
+                    + $" {sqlAgent.SqlImplementationId}, only for: {string.Join(", ", _tokenDictionary.Keys)}.");
 
-            if (!dictionaryForSqlAgent.TryGetValue(token.Trim(), out var result)) throw new InvalidOperationException(
-                $"SQL query token {token} is unknown.");
+            if (!dictionaryForSqlAgent.TryGetValue(token.Trim(), out var result) || result.Length < 1)
+                throw new InvalidOperationException(
+                    $"SQL query token {token} is unknown or its query is empty for {sqlAgent.SqlImplementationId}.");
 
             return result;
         }

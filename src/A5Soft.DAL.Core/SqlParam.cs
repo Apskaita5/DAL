@@ -104,14 +104,16 @@ namespace A5Soft.DAL.Core
         /// <param name="name">a name of the parameter (should be set without SQL implementation specific prefix)</param>
         /// <param name="value">a value of the parameter</param>
         /// <param name="replaceInQuery">whether to modify SQL query by replacing parameter name with value
-        /// instead of using built in SQL parameter functionality</param>
+        /// instead of using built in SQL parameter functionality; never use it for a text that is entered by a user,
+        /// because the value becomes a part of the statement as it is, i.e. it could be any other statement (SQL injection)</param>
         /// <returns>a new SQL query parameter</returns>
         public static SqlParam Create<T>(string name, T value, bool replaceInQuery = false)
         {
-            var type = typeof(T);
-            if (type == typeof(object) && !ReferenceEquals(value, null)) type = value.GetType();
+            var isNull = value.IsNullOrDbNull();
+            // the actual type of the value, because T could be e.g. object or an interface
+            var type = isNull ? typeof(T) : value.GetType();
 
-            return new SqlParam(name, value.IsNullOrDbNull() ? null : (object)value,
+            return new SqlParam(name, isNull ? null : (object)value,
                 Nullable.GetUnderlyingType(type) ?? type, replaceInQuery);
         }
     }

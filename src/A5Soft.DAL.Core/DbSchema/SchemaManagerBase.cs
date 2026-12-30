@@ -321,8 +321,9 @@ namespace A5Soft.DAL.Core.DbSchema
 
         private static List<DbUpgrade> GetUpgradesInOrder(IEnumerable<DbUpgrade> upgrades)
         {
-            var result = (upgrades ?? throw new ArgumentNullException(nameof(upgrades)))
-                .OrderBy(u => u.Version).ToList();
+            if (null == upgrades || upgrades.Contains(null)) throw new ArgumentNullException(nameof(upgrades));
+
+            var result = upgrades.OrderBy(u => u.Version).ToList();
 
             for (int i = 0; i < result.Count; i++)
             {

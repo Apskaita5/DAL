@@ -6,7 +6,7 @@ namespace A5Soft.DAL.Core.MicroOrm
     {
 
         public EntityContextNotFoundException(Type entityType, string query, SqlParam[] parameters)
-            : base($"Initialization context for type '{entityType.Name}' was not found. Query: '{query}'. Parameters: {parameters.GetDescription()}")
+            : base($"Initialization context for type '{(entityType?.Name ?? "[null]")}' was not found. Query: '{query}'. Parameters: {parameters.GetDescription()}")
         {
             EntityType = entityType;
             Query = query;

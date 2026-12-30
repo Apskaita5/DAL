@@ -34,6 +34,19 @@ namespace A5Soft.DAL.Core
             Details = null;
         }
 
+        /// <summary>
+        /// Creates a description of a health change for any <see cref="HealthCheckState"/>.
+        /// </summary>
+        /// <param name="healthStatus">current health state</param>
+        /// <param name="details">what has happened</param>
+        /// <param name="exception">the exception that caused it (if any)</param>
+        public HealthCheckResult(HealthCheckState healthStatus, string details, Exception exception = null)
+        {
+            HealthStatus = healthStatus;
+            Details = details;
+            Exception = exception;
+        }
+
 
         /// <summary>
         /// Whether the sql server is healthy (functioning nominally)
@@ -41,7 +54,7 @@ namespace A5Soft.DAL.Core
         public HealthCheckState HealthStatus { get; }
 
         /// <summary>
-        /// The exception thrown while connecting to the server if it fails.
+        /// The exception that caused the state (if any).
         /// </summary>
         public Exception Exception { get; }
 

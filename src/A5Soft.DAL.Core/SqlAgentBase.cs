@@ -1,12 +1,12 @@
-﻿using System;
+﻿using A5Soft.DAL.Core.MicroOrm;
+using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using A5Soft.DAL.Core.DbSchema;
-using A5Soft.DAL.Core.MicroOrm;
 
 namespace A5Soft.DAL.Core
 {
@@ -23,6 +23,7 @@ namespace A5Soft.DAL.Core
         #region Fields
 
         private readonly ISqlDictionary _sqlDictionary;
+        private readonly Action<HealthCheckResult> _healthChangeHandler;
 
         #endregion
 
@@ -89,13 +90,17 @@ namespace A5Soft.DAL.Core
         /// empty connection string (e.g. when the database parameter is the only parameter)</param>
         /// <param name="databaseName">a name of the database to use (if any)</param>
         /// <param name="sqlDictionary">an implementation of SQL dictionary to use (if any)</param>
+        /// <param name="healthChangeHandler">a method to invoke once when the health of the server drops and
+        /// once when it recovers (if any). Can be invoked by several threads at once and hold up a query,
+        /// i.e. should be thread safe and fast. Its exceptions are ignored.</param>
         protected SqlAgentBase(string baseConnectionString, bool allowEmptyConnString,
-            string databaseName, ISqlDictionary sqlDictionary)
+            string databaseName, ISqlDictionary sqlDictionary, Action<HealthCheckResult> healthChangeHandler)
         {
             if (baseConnectionString.IsNullOrWhiteSpace() && !allowEmptyConnString)
                 throw new ArgumentNullException(nameof(baseConnectionString));
 
             _sqlDictionary = sqlDictionary;
+            _healthChangeHandler = healthChangeHandler;
             BaseConnectionString = baseConnectionString?.Trim() ?? string.Empty;
             CurrentDatabase = databaseName ?? string.Empty;
         }
@@ -116,6 +121,7 @@ namespace A5Soft.DAL.Core
             TimeOrderedGuidKeys = agentToClone.TimeOrderedGuidKeys;
             QueryTimeOut = agentToClone.QueryTimeOut;
             UseTransactionPerInstance = agentToClone.UseTransactionPerInstance;
+            _healthChangeHandler = agentToClone._healthChangeHandler;
             _sqlDictionary = agentToClone._sqlDictionary;
         }
 
@@ -173,6 +179,24 @@ namespace A5Soft.DAL.Core
 
         public abstract Task<HealthCheckResult> GetServerHealthAsync();
 
+        /// <summary>
+        /// Tells the application that the health of the server has changed. An SQL implementation that
+        /// monitors the health should invoke it once when the health gets worse and once when it recovers,
+        /// not for every query.
+        /// </summary>
+        /// <param name="health">current health state, the reason and the exception (if any)</param>
+        protected void ReportHealthChange(HealthCheckResult health)
+        {
+            try
+            {
+                _healthChangeHandler?.Invoke(health);
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine($"Health change handler failed: {ex}");   // never breaks a query
+            }
+        }
+
         #endregion
 
         #region Transactions        
@@ -202,8 +226,18 @@ namespace A5Soft.DAL.Core
                 .ConfigureAwait(true);
 
             // joined a transaction in progress, it is committed by its owner
-            if (null == transaction) return await method()
-                    .ConfigureAwait(false);
+            if (null == transaction)
+            {
+                try
+                {
+                    return await method().ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    TransactionPartFailed(ex);
+                    throw;
+                }
+            }
 
             // transaction shall be registered within async context of this method
             RegisterTransaction(transaction);
@@ -258,6 +292,13 @@ namespace A5Soft.DAL.Core
         /// in the context of the invoking method.
         /// </summary>
         protected abstract void UnRegisterTransaction();
+
+        /// <summary>
+        /// Remembers that a method that joined the current transaction has failed, i.e. that a part of the changes is missing
+        /// and the transaction should not be committed, even if the exception is caught within it.
+        /// </summary>
+        /// <param name="exception">an exception of the method</param>
+        protected virtual void TransactionPartFailed(Exception exception) { }
 
         /// <summary>
         /// Commits the current transaction.

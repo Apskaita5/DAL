@@ -10,10 +10,10 @@ namespace A5Soft.DAL.Core
     [Serializable]
     public sealed class LightDataColumn
     {
-
         public const string DefaultColumnName = "ColumnName";
 
-        public readonly Type[] SupportedTypes = new Type[] { typeof(short),typeof(int),typeof(long),
+        // the same array for all the columns, because they are created for every query
+        private static readonly Type[] _supportedTypes = new Type[] { typeof(short),typeof(int),typeof(long),
             typeof(ushort), typeof(uint), typeof(ulong), typeof(byte), typeof(sbyte), typeof(string),
             typeof(bool), typeof(char), typeof(DateTime), typeof(decimal), typeof(double),
             typeof(float), typeof(Guid), typeof(TimeSpan), typeof(byte[])};
@@ -28,8 +28,13 @@ namespace A5Soft.DAL.Core
         private LightDataTable _table;
 
         #endregion
-        
+
         #region Properties
+
+        /// <summary>
+        /// Value types supported by the data column.
+        /// </summary>
+        public readonly Type[] SupportedTypes = _supportedTypes;
 
         /// <summary>
         /// Gets or sets the caption for the column. Could be used to display table header.

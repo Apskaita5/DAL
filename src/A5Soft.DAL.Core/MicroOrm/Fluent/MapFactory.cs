@@ -20,6 +20,8 @@ namespace A5Soft.DAL.Core.MicroOrm
         /// <param name="tableName">a name of the database table</param>
         public static EntityMapBuilder<T> ForTable<T>(string tableName) where T : class
         {
+            if (tableName.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(tableName));
+
             return new EntityMapBuilder<T>(new EntityMapSettings<T> { TableName = tableName });
         }
 
@@ -31,6 +33,9 @@ namespace A5Soft.DAL.Core.MicroOrm
         /// <param name="parentIdFieldName">a name of the parent id field</param>
         public static EntityMapBuilder<T> ForChildTable<T>(string tableName, string parentIdFieldName) where T : class
         {
+            if (tableName.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(tableName));
+            if (parentIdFieldName.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(parentIdFieldName));
+
             return new EntityMapBuilder<T>(new EntityMapSettings<T>
             { TableName = tableName, ParentIdFieldName = parentIdFieldName });
         }
@@ -43,8 +48,15 @@ namespace A5Soft.DAL.Core.MicroOrm
         public static EntityMapBuilder<T> ForQuery<T>(string fetchQueryToken = null) where T : class
         {
             var settings = new EntityMapSettings<T>();
-            settings.Parts.Add(maps => maps.Identity = new IdentityMapQueryResult<T>(
-                EntityMapSettings<T>.CreateFactory(), fetchQueryToken));
+            settings.Parts.Add(maps =>
+            {
+                if (null != (settings.FetchByParentIdQueryToken ?? settings.FetchAllQueryToken ?? settings.InitQueryToken))
+                    throw new InvalidOperationException(
+                        $"{typeof(T).FullName} is a query result, i.e. it can only have WithFetchQuery.");
+
+                maps.Identity = new IdentityMapQueryResult<T>(EntityMapSettings<T>.CreateFactory(),
+                    fetchQueryToken ?? settings.FetchQueryToken);
+            });
 
             return new EntityMapBuilder<T>(settings);
         }
@@ -60,6 +72,8 @@ namespace A5Soft.DAL.Core.MicroOrm
         /// <exception cref="InvalidOperationException">There are two converters for the same type.</exception>
         public static Dictionary<Type, Type> FindMaps(Assembly assembly)
         {
+            if (null == assembly) throw new ArgumentNullException(nameof(assembly));
+
             DbValueConverters.Add(assembly);
 
             var result = new Dictionary<Type, Type>();

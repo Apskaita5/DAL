@@ -809,7 +809,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartible data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryGetBoolean"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertBool"/> method.</remarks>
         bool TryGetBoolean(int i, out bool result, bool ignoreFormatException = false);
 
         /// <summary>
@@ -824,7 +824,7 @@ namespace A5Soft.DAL.Core
         /// conversion fails not due to null values but due to incompartimble data formats, 
         /// e.g. double instead of DateTime</param>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
-        /// <remarks>Uses <see cref="TypeConverters.TryConvertByte"/> method.</remarks>
+        /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertByte"/> method.</remarks>
         bool TryGetByte(int i, out byte result, bool ignoreFormatException = false);
 
         /// <summary>

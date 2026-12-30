@@ -65,6 +65,9 @@ namespace A5Soft.DAL.Core.MicroOrm.Fluent
         /// <param name="dbFieldName">a name of the primary key field</param>
         public KeyMapBuilder<T, TProperty> ForDatabaseColumn(string dbFieldName)
         {
+            if (dbFieldName.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(dbFieldName),
+                $"{typeof(T).Name}.{_property.GetPropInfo().Name} needs a name of the database field.");
+
             _dbFieldName = dbFieldName;
             return this;
         }
@@ -94,6 +97,9 @@ namespace A5Soft.DAL.Core.MicroOrm.Fluent
             if (type == typeof(uint) || type == typeof(ulong)) type = typeof(long);
             var isChild = !s.ParentIdFieldName.IsNullOrWhiteSpace();
             var factory = EntityMapSettings<T>.CreateFactory();
+
+            if (!isChild && null != s.FetchByParentIdQueryToken) throw new InvalidOperationException(
+                $"{typeof(T).FullName} has a query by a parent id, but no parent id, use ForChildTable.");
 
             if (_autoIncrement && type != typeof(int) && type != typeof(long)) throw new NotSupportedException(
                 $"{typeof(T).Name}.{propName}: a database can only generate integer keys, not {type.Name}.");

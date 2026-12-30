@@ -1,19 +1,18 @@
-﻿using System;
+﻿using A5Soft.DAL.Core.MicroOrm;
+using System;
 using System.Collections.Generic;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using A5Soft.DAL.Core.DbSchema;
-using A5Soft.DAL.Core.MicroOrm;
 
 namespace A5Soft.DAL.Core
 {
     /// <summary>
     /// Provides an abstraction over a concrete SQL implementation, e.g. MySql, SQLite, etc.
     /// </summary>
+    /// <remarks>The engines differ, e.g. SQLite has neither a decimal type nor a round function that is suitable for
+    /// accounting. See the remarks of SqliteAgent before you calculate or compare amounts in SQL.</remarks>
     public interface ISqlAgent : IDisposable
     {
-
         #region Properties
 
         /// <summary>
@@ -105,7 +104,8 @@ namespace A5Soft.DAL.Core
         #endregion
 
         /// <summary>
-        /// Tries to open connection. If fails, throws an exception.
+        /// Tries to open connection. If fails, throws an exception
+        /// (incl. if the <see cref="CurrentDatabase"/> does not exist).
         /// </summary>
         Task TestConnectionAsync();
 
@@ -120,7 +120,7 @@ namespace A5Soft.DAL.Core
         /// Checks if the <see cref="CurrentDatabase"/> is empty, i.e. contains no tables.
         /// </summary>
         /// <param name="cancellationToken">a cancellation token (if any)</param>
-        /// <returns>True if the database contains any tables.</returns>
+        /// <returns>True if the database does not contain any tables.</returns>
         Task<bool> DatabaseEmptyAsync(CancellationToken cancellationToken = default);
 
         /// <summary>
@@ -129,6 +129,8 @@ namespace A5Soft.DAL.Core
         /// </summary>
         /// <param name="cancellationToken">a cancellation token (if any)</param>
         /// <returns>True if the database exists and is encrypted.</returns>
+        /// <remarks>SQLite: also true for a file with a cipher that the library cannot open,
+        /// i.e. any other than ChaCha20-Poly1305, see <see cref="AddPasswordAsync"/>.</remarks>
         Task<bool> DatabaseEncryptedAsync(CancellationToken cancellationToken = default);
 
         /// <summary>
@@ -140,6 +142,8 @@ namespace A5Soft.DAL.Core
         /// <exception cref="NotSupportedException">The database does not support encryption.</exception>
         /// <exception cref="InvalidOperationException">The database is encrypted already, does not exist or
         /// a transaction is in progress.</exception>
+        /// <remarks>SQLite: the cipher is always ChaCha20-Poly1305, the default one of SQLite3 Multiple Ciphers.
+        /// There is no setting for another one.</remarks>
         Task AddPasswordAsync(string password);
 
         /// <summary>
@@ -212,6 +216,17 @@ namespace A5Soft.DAL.Core
         /// <param name="method">a method to execute within an SQL transaction</param>
         /// <param name="cancellationToken">a cancellation token (if any) that is used to cancel
         /// at the initiation (e.g. if connection is opening too long)</param>
+        /// <remarks>
+        /// <para>Do not catch exceptions of the database within the method, catch them around the whole transaction. A call within
+        /// another transaction joins it, i.e. if its exception is caught, the part that did not fail is committed. After a
+        /// deadlock MySql has already rolled back everything, i.e. any further statement and the commit are an exception.</para>
+        /// <para>Await everything within the method, one after another, because a connection executes one statement at a time.
+        /// Only the calls of this agent belong to the transaction, not those of its copies (<see cref="GetCopy"/>).</para>
+        /// <para>Do not change the structure of the database within the method, incl. TRUNCATE TABLE: MySql commits everything
+        /// at once, i.e. it cannot be rolled back any more.</para>
+        /// <para>Never save the same instance of a business object again after a failed save, see <see cref="IOrmService"/>.
+        /// To retry, e.g. after a deadlock, make a copy before the first attempt and pass the copy to the next one.</para>
+        /// </remarks>
         Task ExecuteInTransactionAsync(Func<Task> method, CancellationToken cancellationToken = default);
 
         /// <summary>
@@ -223,7 +238,8 @@ namespace A5Soft.DAL.Core
         /// <param name="method">a method to execute within an SQL transaction</param>
         /// <param name="cancellationToken">a cancellation token (if any) that is used to cancel
         /// at the initiation (e.g. if connection is opening too long)</param>
-        Task<TResult> FetchInTransactionAsync<TResult>(Func<Task<TResult>> method, 
+        /// <remarks>See the remarks of <see cref="ExecuteInTransactionAsync"/>.</remarks>
+        Task<TResult> FetchInTransactionAsync<TResult>(Func<Task<TResult>> method,
             CancellationToken cancellationToken = default);
 
         #endregion
@@ -260,6 +276,7 @@ namespace A5Soft.DAL.Core
         /// (null or empty array for none)</param>
         /// <param name="cancellationToken">a cancellation token (if any)</param>
         /// <returns>a <see cref="ILightDataReader"/> that can be used to read result data set</returns>
+        /// <remarks>Always close the reader, i.e. use "await using var reader = ...", because it keeps the connection.</remarks>
         Task<ILightDataReader> GetReaderAsync(string token, SqlParam[] parameters,
             CancellationToken cancellationToken = default);
 
@@ -288,11 +305,12 @@ namespace A5Soft.DAL.Core
         /// <summary>
         /// Gets a data reader for SQL query using raw SQL query (i.e. without using an SQL dictionary tokens).
         /// </summary>
-        /// <param name="token">a token of the SQL query in the SQL repository</param>
-        /// <param name="parameters">a collection of the SQL query parameters 
+        /// <param name="token">an SQL query to execute (not a token in spite of the name)</param>
+        /// <param name="parameters">a collection of the SQL query parameters
         /// (null or empty array for none)</param>
         /// <param name="cancellationToken">a cancellation token (if any)</param>
         /// <returns>a <see cref="ILightDataReader"/> that can be used to read result data set</returns>
+        /// <remarks>Always close the reader, i.e. use "await using var reader = ...", because it keeps the connection.</remarks>
         Task<ILightDataReader> GetReaderRawAsync(string token, SqlParam[] parameters,
             CancellationToken cancellationToken = default);
 

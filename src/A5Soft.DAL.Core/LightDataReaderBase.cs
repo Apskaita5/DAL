@@ -34,10 +34,25 @@ namespace A5Soft.DAL.Core
 
         public async Task<bool> ReadAsync(CancellationToken ct = default)
         {
-            var result = await _reader.ReadAsync(ct).ConfigureAwait(false);
-            InitFieldDictionary();
-            return result;
+            try
+            {
+                var result = await _reader.ReadAsync(ct).ConfigureAwait(false);
+                InitFieldDictionary();
+                return result;
+            }
+            catch (Exception ex)
+            {
+                ThrowIfSqlException(ex);
+                throw;
+            }
         }
+
+        /// <summary>
+        /// Throws a converted exception if the exception is thrown by the ADO.NET provider, e.g. because the connection
+        /// was lost between two rows. By default does nothing, i.e. the caller gets the original exception.
+        /// </summary>
+        /// <param name="exception">an exception that was thrown while reading</param>
+        protected virtual void ThrowIfSqlException(Exception exception) { }
 
         /// <summary>
         /// Gets the name for the field to find.
@@ -99,7 +114,8 @@ namespace A5Soft.DAL.Core
 
             if (_fieldDictionary.TryGetValue(name, out int result)) return result;
 
-            throw new ArgumentException($"No such column - {name} - in query result set.");
+            throw new ArgumentException($"No such column - {name} - in query result set."
+                + $" The columns are: {string.Join(", ", _fieldDictionary.Keys)}.");
         }
 
         /// <summary>

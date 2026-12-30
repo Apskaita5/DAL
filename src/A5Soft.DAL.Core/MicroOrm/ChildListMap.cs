@@ -123,6 +123,8 @@ namespace A5Soft.DAL.Core.MicroOrm
             var childList = ValueGetter(instance);
 
             if (null == childList) return;
+            if (childList.Contains(null)) throw new InvalidOperationException(
+                $"{typeof(TParent).FullName}.{PropName} contains a null.");
 
             foreach (var child in childList)
             {

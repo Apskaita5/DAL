@@ -8,6 +8,11 @@
         Float,
         Real,
         Double,
+        /// <summary>
+        /// Its length is a number of digits after the decimal point. MySql rounds a value that has more of them, SQLite does not.
+        /// SQLite stores such values as floating point numbers, i.e. only 15 digits are exact, and ROUND differs
+        /// from the one of MySql, see the remarks of SqliteAgent.
+        /// </summary>
         Decimal,
         IntegerTiny,
         IntegerSmall,
@@ -16,6 +21,9 @@
         IntegerBig,
         TimeStamp,
         Date,
+        /// <summary>
+        /// MySql rounds it to whole seconds, e.g. the last tick of 2026-12-31 is saved as 2027-01-01 00:00:00. SQLite does not.
+        /// </summary>
         DateTime,
         Time,
         Char,

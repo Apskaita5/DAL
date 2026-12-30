@@ -78,6 +78,10 @@ namespace A5Soft.DAL.Core.MicroOrm.Fluent
         /// <param name="dbFieldName">a name of the database field</param>
         public FieldMapBuilder<T, TProperty> ForDatabaseColumn(string dbFieldName)
         {
+            // otherwise the value would silently never be saved
+            if (dbFieldName.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(dbFieldName),
+                $"{typeof(T).Name}.{_property.GetPropInfo().Name} needs a name of the database field.");
+
             _dbFieldName = dbFieldName;
             return this;
         }

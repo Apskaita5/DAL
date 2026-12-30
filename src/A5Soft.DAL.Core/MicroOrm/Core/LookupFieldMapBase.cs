@@ -52,14 +52,26 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         {
             var id = ColumnGetter<LightDataRow, TId>.Delegate(row, row.GetExistingOrdinal(Alias));
 
-            _valueSetter(instance, await FetchLookupAsync(CheckId(id), resolver).ConfigureAwait(false));
+            _valueSetter(instance, await FetchExistingLookupAsync(CheckId(id), resolver)
+                .ConfigureAwait(false));
         }
 
-        internal override async Task SetValueAsync(TEntity instance, ILightDataReader reader, OrmServiceLookupResolver resolver)
+        internal override Func<Task> ReadLookup(TEntity instance, ILightDataReader reader, OrmServiceLookupResolver resolver)
         {
-            var id = ColumnGetter<ILightDataReader, TId>.Delegate(reader, reader.GetOrdinal(Alias));
+            var id = CheckId(ColumnGetter<ILightDataReader, TId>.Delegate(reader, reader.GetOrdinal(Alias)));
 
-            _valueSetter(instance, await FetchLookupAsync(CheckId(id), resolver).ConfigureAwait(false));
+            return async () => _valueSetter(instance, await FetchExistingLookupAsync(id, resolver).ConfigureAwait(false));
+        }
+
+        private async Task<TLookup> FetchExistingLookupAsync(TId id, OrmServiceLookupResolver resolver)
+        {
+            var result = await FetchLookupAsync(id, resolver)
+                .ConfigureAwait(false);
+
+            if (Required && null == result) throw new InvalidOperationException(
+                $"{typeof(TEntity).Name}.{PropName} is required, but the lookup resolver did not find {id}.");
+
+            return result;
         }
 
         /// <summary>

@@ -116,6 +116,8 @@ namespace A5Soft.DAL.Core
         /// <param name="index">The index to start from.</param>
         public void CopyTo(Array array, int index)
         {
+            if (null == array) throw new ArgumentNullException(nameof(array));
+
             if (_list.Count < 1) return;
 
             Int32 currentIndex = index;
@@ -134,6 +136,8 @@ namespace A5Soft.DAL.Core
         /// <param name="arrayIndex">The index to start from.</param>
         public void CopyTo(LightDataColumn[] array, int arrayIndex)
         {
+            if (null == array) throw new ArgumentNullException(nameof(array));
+
             if (_list.Count < 1) return;
 
             Int32 currentIndex = arrayIndex;
@@ -274,6 +278,8 @@ namespace A5Soft.DAL.Core
         public void AddRange(LightDataColumn[] columns)
         {
             if (null == columns) throw new ArgumentNullException(nameof(columns));
+            if (columns.Contains(null)) throw new ArgumentException(
+                "Some columns in the array are null.", nameof(columns));
             if (this.IsReadOnly)
                 throw new InvalidOperationException("Columns cannot be added to a readonly collection." +
                     " (The collection is readonly when any row is added to the parent table.)");

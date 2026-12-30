@@ -187,7 +187,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         {
             if (id.IsNullOrDbNull()) throw new ArgumentNullException(nameof(id));
 
-            var map = GetOrCreateMap<T>();
+            var map = GetEntityMap<T>();
 
             var parameters = new SqlParam[] { SqlParam.Create(map.PrimaryKeyFieldName, id) };
 
@@ -218,7 +218,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         {
             if (id.IsNullOrDbNull()) throw new ArgumentNullException(nameof(id));
 
-            var map = GetOrCreateMap<T>();
+            var map = GetEntityMap<T>();
 
             var parameters = new SqlParam[] { SqlParam.Create(map.PrimaryKeyFieldName, id) };
 
@@ -256,8 +256,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             if (map.ParentIdFieldName.IsNullOrWhiteSpace()) throw new InvalidOperationException(
                 $"Entity {typeof(T).FullName} is not a child entity and cannot be fetched by a parent id.");
 
-            SqlParam[] parameters = null;
-            if (!parentId.IsNullOrDbNull()) parameters = new SqlParam[] { SqlParam.Create(map.ParentIdFieldName, parentId) };
+            // a custom query gets the parameter even if the parent id is null, otherwise the parameter would be missing
+            var parameters = new SqlParam[] { SqlParam.Create(map.ParentIdFieldName, parentId) };
 
             if (!map.FetchByParentIdQueryToken.IsNullOrWhiteSpace())
             {
@@ -286,8 +286,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             if (map.ParentIdFieldName.IsNullOrWhiteSpace()) throw new InvalidOperationException(
                 $"Entity {typeof(T).FullName} is not a child entity and cannot be fetched by a parent id.");
 
-            SqlParam[] parameters = null;
-            if (!parentId.IsNullOrDbNull()) parameters = new SqlParam[] { SqlParam.Create(map.ParentIdFieldName, parentId) };
+            // a custom query gets the parameter even if the parent id is null, otherwise the parameter would be missing
+            var parameters = new SqlParam[] { SqlParam.Create(map.ParentIdFieldName, parentId) };
 
             if (!map.FetchByParentIdQueryToken.IsNullOrWhiteSpace())
             {
@@ -345,6 +345,9 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             if (null == instance) throw new ArgumentNullException(nameof(instance));
             if (id.IsNullOrDbNull()) throw new ArgumentNullException(nameof(id));
 
+            var map = GetOrCreateMap<T>();
+            var lookups = new List<Func<Task>>();
+
             var reader = await GetReaderAsync<T>(id, cancellationToken)
                 .ConfigureAwait(false);
 
@@ -354,13 +357,14 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                     throw new InvalidOperationException(
                         $"Entity of type {typeof(T).FullName} identified by {id} does not exist in database.");
 
-                await LoadObjectFieldsAsync(instance, reader)
-                    .ConfigureAwait(false);
+                map.ReadValues(instance, reader, map.GetReadColumns(reader), _lookupResolver, lookups);
             }
             finally
             {
                 await reader.CloseAsync().ConfigureAwait(false);
             }
+
+            await OrmEntityMap<T>.FetchLookupsAsync(lookups).ConfigureAwait(false);
         }
 
         /// <inheritdoc cref="IOrmService.LoadObjectFieldsAsync{T}(T, LightDataRow)"/>
@@ -440,6 +444,9 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             if (map.InitQueryToken.IsNullOrWhiteSpace()) throw new NotSupportedException(
                 $"Initialization query token is not set for type '{typeof(T).FullName}'.");
 
+            var result = map.CreateUninitializedInstance();
+            var lookups = new List<Func<Task>>();
+
             var reader = await Agent.GetReaderAsync(map.InitQueryToken, parameters, cancellationToken)
                 .ConfigureAwait(false);
 
@@ -448,13 +455,16 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                 if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                     throw new EntityContextNotFoundException(typeof(T), map.InitQueryToken, parameters);
 
-                return await map.InitInstanceAsync(reader, _lookupResolver)
-                    .ConfigureAwait(false);
+                map.ReadInitValues(result, reader, _lookupResolver, lookups);
             }
             finally
             {
                 await reader.CloseAsync().ConfigureAwait(false);
             }
+
+            await OrmEntityMap<T>.FetchLookupsAsync(lookups).ConfigureAwait(false);
+
+            return result;
         }
 
         /// <inheritdoc cref="IOrmService.FetchInitTableAsync{T}"/>
@@ -485,7 +495,10 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         public async Task InitObjectFieldsAsync<T>(T instance, SqlParam[] parameters,
             CancellationToken cancellationToken = default) where T : class
         {
+            if (null == instance) throw new ArgumentNullException(nameof(instance));
+
             var map = GetOrCreateMap<T>();
+            var lookups = new List<Func<Task>>();
 
             var reader = await GetInitReaderAsync<T>(parameters, cancellationToken)
                 .ConfigureAwait(false);
@@ -495,13 +508,14 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                 if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                     throw new EntityContextNotFoundException(typeof(T), map.InitQueryToken, parameters);
 
-                await InitObjectFieldsAsync(instance, reader)
-                    .ConfigureAwait(false);
+                map.ReadInitValues(instance, reader, _lookupResolver, lookups);
             }
             finally
             {
                 await reader.CloseAsync().ConfigureAwait(false);
             }
+
+            await OrmEntityMap<T>.FetchLookupsAsync(lookups).ConfigureAwait(false);
         }
 
         /// <inheritdoc cref="IOrmService.InitObjectFieldsAsync{T}(T, LightDataRow)"/>
@@ -538,7 +552,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         {
             if (null == instance) throw new ArgumentNullException(nameof(instance));
 
-            var map = GetOrCreateMap<T>();
+            var map = GetEntityMap<T>();
 
             map.SetAuditFieldsForInsert(instance, userId);
 
@@ -628,7 +642,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         {
             if (null == instance) throw new ArgumentNullException(nameof(instance));
 
-            var map = GetOrCreateMap<T>();
+            var map = GetEntityMap<T>();
 
             map.SetAuditFieldsForUpdate(instance, userId);
 
@@ -672,9 +686,12 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         public Task<int> UpdateFieldsAsync<T>(object primaryKey, params SqlParam[] fields) where T : class
         {
             if (primaryKey.IsNullOrDbNull()) throw new ArgumentNullException(nameof(primaryKey));
-            if (null == fields || fields.Length < 1) throw new ArgumentNullException(nameof(fields));
+            if (null == fields || fields.Length < 1 || fields.Contains(null)) throw new ArgumentNullException(nameof(fields));
 
-            var map = GetOrCreateMap<T>();
+            var map = GetEntityMap<T>();
+            if (fields.Any(f => f.Name.EqualsByConvention(map.PrimaryKeyFieldName))) throw new ArgumentException(
+                $"The primary key {map.PrimaryKeyFieldName} of {typeof(T).FullName} cannot be updated as a field.",
+                nameof(fields));
 
             // not cached, because every combination of the fields is a different statement
             return Agent.ExecuteCommandRawAsync(GetUpdateFieldsStatement(map, fields),
@@ -750,7 +767,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         {
             if (primaryKey.IsNullOrDbNull()) throw new ArgumentNullException(nameof(primaryKey));
 
-            var map = GetOrCreateMap<T>();
+            var map = GetEntityMap<T>();
 
             return Agent.ExecuteCommandRawAsync(
                 map.GetOrAddDeleteStatement(GetDeleteStatement),
@@ -807,6 +824,17 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             return (OrmEntityMap<T>)_maps.GetOrAdd(
                 (typeof(T), mapType, SqlImplementationId, Agent.AllSchemaNamesLowerCased),
                 key => CreateMap<T>(key.Map));
+        }
+
+        /// <summary>
+        /// Gets a map of a business object, i.e. not of a query result, which does not have a primary key.
+        /// </summary>
+        private OrmEntityMap<T> GetEntityMap<T>() where T : class
+        {
+            var result = GetOrCreateMap<T>();
+            if (result.IsQueryResult) throw new InvalidOperationException($"{typeof(T).FullName} is mapped as a query"
+                + " result, i.e. it can only be loaded by QueryAsync or CustomQueryAsync and cannot be saved.");
+            return result;
         }
 
         private static OrmEntityMap<T> CreateMap<T>(Type mapType) where T : class

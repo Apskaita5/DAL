@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 
 namespace A5Soft.DAL.Core
 {
@@ -408,8 +409,8 @@ namespace A5Soft.DAL.Core
         {
             var result = GetOrdinal(name);
 
-            if (result < 0) throw new ArgumentException(
-                $"Column named \"{name}\" does not exist in the datatable.");
+            if (result < 0) throw new ArgumentException($"Column named \"{name}\" does not exist in the datatable."
+                + $" The columns are: {string.Join(", ", _table.Columns.Select(c => c.ColumnName))}.");
 
             return result;
         }
