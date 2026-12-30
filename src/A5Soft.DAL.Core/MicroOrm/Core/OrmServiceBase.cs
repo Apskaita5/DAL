@@ -345,9 +345,6 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             if (null == instance) throw new ArgumentNullException(nameof(instance));
             if (id.IsNullOrDbNull()) throw new ArgumentNullException(nameof(id));
 
-            var map = GetOrCreateMap<T>();
-            var lookups = new List<Func<Task>>();
-
             var reader = await GetReaderAsync<T>(id, cancellationToken)
                 .ConfigureAwait(false);
 
@@ -357,14 +354,14 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                     throw new InvalidOperationException(
                         $"Entity of type {typeof(T).FullName} identified by {id} does not exist in database.");
 
-                map.ReadValues(instance, reader, map.GetReadColumns(reader), _lookupResolver, lookups);
+                await LoadObjectFieldsAsync(instance, reader)
+                    .ConfigureAwait(false);
             }
             finally
             {
-                await reader.CloseAsync().ConfigureAwait(false);
+                await reader.CloseAsync()
+                    .ConfigureAwait(false);
             }
-
-            await OrmEntityMap<T>.FetchLookupsAsync(lookups).ConfigureAwait(false);
         }
 
         /// <inheritdoc cref="IOrmService.LoadObjectFieldsAsync{T}(T, LightDataRow)"/>
@@ -444,9 +441,6 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             if (map.InitQueryToken.IsNullOrWhiteSpace()) throw new NotSupportedException(
                 $"Initialization query token is not set for type '{typeof(T).FullName}'.");
 
-            var result = map.CreateUninitializedInstance();
-            var lookups = new List<Func<Task>>();
-
             var reader = await Agent.GetReaderAsync(map.InitQueryToken, parameters, cancellationToken)
                 .ConfigureAwait(false);
 
@@ -455,16 +449,13 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                 if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                     throw new EntityContextNotFoundException(typeof(T), map.InitQueryToken, parameters);
 
-                map.ReadInitValues(result, reader, _lookupResolver, lookups);
+                return await map.InitInstanceAsync(reader, _lookupResolver)
+                    .ConfigureAwait(false);
             }
             finally
             {
                 await reader.CloseAsync().ConfigureAwait(false);
             }
-
-            await OrmEntityMap<T>.FetchLookupsAsync(lookups).ConfigureAwait(false);
-
-            return result;
         }
 
         /// <inheritdoc cref="IOrmService.FetchInitTableAsync{T}"/>
@@ -498,24 +489,21 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             if (null == instance) throw new ArgumentNullException(nameof(instance));
 
             var map = GetOrCreateMap<T>();
-            var lookups = new List<Func<Task>>();
-
             var reader = await GetInitReaderAsync<T>(parameters, cancellationToken)
-                .ConfigureAwait(false);
+                 .ConfigureAwait(false);
 
             try
             {
                 if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                     throw new EntityContextNotFoundException(typeof(T), map.InitQueryToken, parameters);
 
-                map.ReadInitValues(instance, reader, _lookupResolver, lookups);
+                await InitObjectFieldsAsync(instance, reader)
+                    .ConfigureAwait(false);
             }
             finally
             {
                 await reader.CloseAsync().ConfigureAwait(false);
             }
-
-            await OrmEntityMap<T>.FetchLookupsAsync(lookups).ConfigureAwait(false);
         }
 
         /// <inheritdoc cref="IOrmService.InitObjectFieldsAsync{T}(T, LightDataRow)"/>
@@ -748,7 +736,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         {
             if (null == instance) throw new ArgumentNullException(nameof(instance));
 
-            var map = GetOrCreateMap<T>();
+            var map = GetEntityMap<T>();
 
             if (skipIfNoPrimaryKey && !map.HasPrimaryKey(instance)) return 0;
 
@@ -792,7 +780,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// Gets a name of a table or a field as it is written in an SQL statement (override to quote it).
         /// </summary>
         protected virtual string GetName(string name)
-            => (Agent as AdoNetAgentBase)?.QuoteName(name) ?? name.ToConventional(Agent);
+            => Agent.QuoteName(name);
 
         /// <summary>
         /// Gets a column alias, i.e. a name of a property (override to quote it).
@@ -803,7 +791,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// Gets a parameter as it is written in an SQL statement.
         /// </summary>
         protected virtual string GetParameter(string name)
-            => ((Agent as AdoNetAgentBase)?.ParameterPrefix ?? "@") + name;
+            => Agent.ParameterPrefix + name;
 
         private string GetEquality(string name) => $"{GetName(name)}={GetParameter(name)}";
 

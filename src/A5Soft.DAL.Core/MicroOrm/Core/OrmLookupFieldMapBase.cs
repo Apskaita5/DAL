@@ -97,13 +97,12 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         internal abstract Task SetValueAsync(TEntity instance, LightDataRow row, OrmServiceLookupResolver resolver);
 
         /// <summary>
-        /// Reads the lookup id from the current row and gets a method that fetches the lookup and sets it.
-        /// The method should be called after the reader is closed, because it could need the connection for a query.
+        /// Sets an instance field value from the query result.
         /// </summary>
         /// <param name="instance">an instance of business object to set the field value for</param>
         /// <param name="reader">query result set reader</param>
         /// <param name="resolver">lookup resolver for fetching lookups</param>
-        internal abstract Func<Task> ReadLookup(TEntity instance, ILightDataReader reader, OrmServiceLookupResolver resolver);
+        internal abstract Task SetValueAsync(TEntity instance, ILightDataReader reader, OrmServiceLookupResolver resolver);
 
         /// <summary>
         /// Gets a database field name and an associated property name.

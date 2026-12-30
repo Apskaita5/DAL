@@ -4,7 +4,6 @@ using System.Data.Common;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using A5Soft.DAL.Core.MicroOrm;
 
 namespace A5Soft.DAL.Core
 {
@@ -40,18 +39,6 @@ namespace A5Soft.DAL.Core
 
 
         #region Methods That Depend On The Database
-
-        /// <summary>
-        /// Gets a prefix of a parameter in an SQL statement, e.g. ? for MySql, $ for SQLite.
-        /// </summary>
-        protected internal abstract string ParameterPrefix { get; }
-
-        /// <summary>
-        /// Gets a name of a table or a field as it is written in an SQL statement. Override it to quote the name,
-        /// because it could be a reserved word, e.g. order.
-        /// </summary>
-        /// <param name="name">a name of the table or the field</param>
-        protected internal virtual string QuoteName(string name) => name.ToConventional(this);
 
         /// <summary>
         /// Opens a new connection to the <see cref="SqlAgentBase.CurrentDatabase"/>.
@@ -190,6 +177,25 @@ namespace A5Soft.DAL.Core
         /// <inheritdoc />
         protected override void TransactionPartFailed(Exception exception)
             => CurrentTransaction.AbortedBy ??= exception;
+
+        /// <inheritdoc />
+        public override async Task<TResult> FetchOutsideTransactionAsync<TResult>(Func<Task<TResult>> method)
+        {
+            if (null == method) throw new ArgumentNullException(nameof(method));
+
+            var current = CurrentTransaction;
+            if (null == current) return await method().ConfigureAwait(false);
+
+            CurrentTransaction = null;
+            try
+            {
+                return await method().ConfigureAwait(false);
+            }
+            finally
+            {
+                CurrentTransaction = current;
+            }
+        }
 
         /// <inheritdoc />
         protected override async Task TransactionCommitAsync()
@@ -344,8 +350,8 @@ namespace A5Soft.DAL.Core
             if (table.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(table));
             if (null == fields || fields.Length < 1) throw new ArgumentNullException(nameof(fields));
 
-            return FetchTableRawAsync($"SELECT {string.Join(", ", fields.Select(f => f.ToConventional(this)))}"
-                + $" FROM {table.ToConventional(this)}", null, cancellationToken);
+            return FetchTableRawAsync($"SELECT {string.Join(", ", fields.Select(QuoteName))}"
+                + $" FROM {QuoteName(table)}", null, cancellationToken);
         }
 
         /// <inheritdoc />
@@ -399,19 +405,6 @@ namespace A5Soft.DAL.Core
         #endregion
 
         #region Helper Methods
-
-        /// <summary>
-        /// Fetches a table using the connection specified (outside of a transaction).
-        /// </summary>
-        /// <param name="connection">an open connection to use</param>
-        /// <param name="sqlQuery">an SQL query to execute</param>
-        /// <param name="cancellationToken">a cancellation token (if any)</param>
-        /// <param name="parameters">parameters of the query (if any)</param>
-        protected internal Task<LightDataTable> FetchUsingConnectionAsync(DbConnection connection, string sqlQuery,
-            CancellationToken cancellationToken, SqlParam[] parameters = null)
-        {
-            return ExecuteAsync(connection, null, sqlQuery, parameters, command => ReadTableAsync(command, cancellationToken));
-        }
 
         /// <summary>
         /// Creates a command with all the parameters and <see cref="QueryTimeOut"/>.

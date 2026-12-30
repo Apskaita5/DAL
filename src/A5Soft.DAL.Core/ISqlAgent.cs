@@ -44,6 +44,11 @@ namespace A5Soft.DAL.Core
         string Wildcart { get; }
 
         /// <summary>
+        /// Gets a prefix of a parameter in an SQL statement, e.g. ? for MySql, $ for SQLite.
+        /// </summary>
+        string ParameterPrefix { get; }
+
+        /// <summary>
         /// Gets a connection string that does NOT include database parameter. 
         /// </summary>
         /// <remarks>Should be initialized when creating an SqlAgent instance.</remarks>
@@ -206,6 +211,13 @@ namespace A5Soft.DAL.Core
         /// <exception cref="InvalidOperationException">The agent does not have an SQL dictionary.</exception>
         string GetSqlQuery(string token);
 
+        /// <summary>
+        /// Gets a name of a table or a field as it is written in an SQL statement of this engine, i.e. by the naming
+        /// convention (<see cref="AllSchemaNamesLowerCased"/>) and quoted, because it could be a reserved word, e.g. order.
+        /// </summary>
+        /// <param name="name">a name of the table or the field</param>
+        string QuoteName(string name);
+
         #region Transactions
 
         /// <summary>
@@ -241,6 +253,16 @@ namespace A5Soft.DAL.Core
         /// <remarks>See the remarks of <see cref="ExecuteInTransactionAsync"/>.</remarks>
         Task<TResult> FetchInTransactionAsync<TResult>(Func<Task<TResult>> method,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Executes given <paramref name="method">method</paramref> outside of the current transaction (if any),
+        /// i.e. its queries use another connection and only see committed data. The transaction continues afterwards.
+        /// If there is no transaction, simply executes the method.
+        /// </summary>
+        /// <param name="method">a method to execute; should only fetch data, because its changes would stay after a rollback
+        /// and could wait for the locks of the transaction</param>
+        /// <remarks>The ORM service fetches the lookups this way, see <see cref="ILookupResolver"/>.</remarks>
+        Task<TResult> FetchOutsideTransactionAsync<TResult>(Func<Task<TResult>> method);
 
         #endregion
 

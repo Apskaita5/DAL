@@ -44,6 +44,9 @@ namespace A5Soft.DAL.Core
         /// <inheritdoc cref="ISqlAgent.Wildcart"/>
         public abstract string Wildcart { get; }
 
+        /// <inheritdoc cref="ISqlAgent.ParameterPrefix"/>
+        public abstract string ParameterPrefix { get; }
+
         /// <inheritdoc cref="ISqlAgent.BaseConnectionString"/>
         public string BaseConnectionString { get; protected set; }
 
@@ -151,8 +154,8 @@ namespace A5Soft.DAL.Core
         /// <inheritdoc cref="ISqlAgent.DropPasswordAsync"/>
         public virtual Task DropPasswordAsync() => throw EncryptionNotSupported();
 
-        private NotSupportedException EncryptionNotSupported() => new NotSupportedException(
-            $"{Name} does not support encryption of a database.");
+        /// <inheritdoc cref="ISqlAgent.QuoteName"/>
+        public abstract string QuoteName(string name);
 
         /// <inheritdoc cref="ISqlAgent.FetchDatabasesAsync"/>
         public abstract Task<List<string>> FetchDatabasesAsync(string pattern = null,
@@ -267,7 +270,10 @@ namespace A5Soft.DAL.Core
             }
         }
 
-        
+        /// <inheritdoc cref="ISqlAgent.FetchOutsideTransactionAsync{TResult}"/>
+        public abstract Task<TResult> FetchOutsideTransactionAsync<TResult>(Func<Task<TResult>> method);
+
+
         private async Task<object> CaptureOrInitTransaction(CancellationToken ct)
         {
             if (IsTransactionInProgress) return null;
@@ -440,5 +446,8 @@ namespace A5Soft.DAL.Core
         protected abstract void DisposeManagedState();
 
         #endregion
+
+        private NotSupportedException EncryptionNotSupported() => new NotSupportedException(
+            $"{Name} does not support encryption of a database.");
     }
 }

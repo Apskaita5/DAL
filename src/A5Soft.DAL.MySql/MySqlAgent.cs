@@ -17,6 +17,12 @@ namespace A5Soft.DAL.MySql
     /// <summary>
     /// Represents an abstraction over the native MySql data access and schema methods.
     /// </summary>
+    /// <remarks>Connection pool. Every query, open reader and transaction holds a connection, and loading of an object whose
+    /// lookups are not cached needs one more while its own is busy. If all the connections are held by callers that wait
+    /// for another one, they fail with "All pooled connections are in use" when the connection timeout ends. Therefore
+    /// Maximum Pool Size of the connection string (100 by default) should be at least the largest number of objects and lists
+    /// that are loaded at once (incl. those within transactions) plus the number of lookup lists that are fetched at once,
+    /// see <see cref="ILookupResolver"/>. The pools of all the app instances together should be smaller than max_connections of the server (151 by default).</remarks>
     public class MySqlAgent : AdoNetAgentBase
     {
         internal const string ImplementationId = "mysql";
@@ -89,10 +95,10 @@ namespace A5Soft.DAL.MySql
         #region AdoNetAgentBase Implementation
 
         /// <inheritdoc />
-        protected override string ParameterPrefix => "?";
+        public override string ParameterPrefix => "?";
 
         /// <inheritdoc />
-        protected override string QuoteName(string name) => $"`{name.ToConventional(this)}`";
+        public override string QuoteName(string name) => $"`{name.ToConventional(this)}`";
 
         /// <inheritdoc />
         protected override async Task<DbConnection> OpenConnectionAsync(CancellationToken cancellationToken = default)

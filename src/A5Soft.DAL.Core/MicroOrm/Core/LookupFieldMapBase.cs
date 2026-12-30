@@ -56,11 +56,12 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                 .ConfigureAwait(false));
         }
 
-        internal override Func<Task> ReadLookup(TEntity instance, ILightDataReader reader, OrmServiceLookupResolver resolver)
+        internal override async Task SetValueAsync(TEntity instance, ILightDataReader reader, OrmServiceLookupResolver resolver)
         {
-            var id = CheckId(ColumnGetter<ILightDataReader, TId>.Delegate(reader, reader.GetOrdinal(Alias)));
+            var id = ColumnGetter<ILightDataReader, TId>.Delegate(reader, reader.GetOrdinal(Alias));
 
-            return async () => _valueSetter(instance, await FetchExistingLookupAsync(id, resolver).ConfigureAwait(false));
+            _valueSetter(instance, await FetchExistingLookupAsync(CheckId(id), resolver)
+                .ConfigureAwait(false));
         }
 
         private async Task<TLookup> FetchExistingLookupAsync(TId id, OrmServiceLookupResolver resolver)

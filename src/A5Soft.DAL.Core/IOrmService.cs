@@ -168,8 +168,6 @@ namespace A5Soft.DAL.Core
         /// <param name="reader">reader for the data that was fetched either by
         /// <see cref="GetReaderAsync{T}"/>, <see cref="GetReaderByParentAsync{T}"/>
         /// or <see cref="GetReaderForAllAsync{T}"/>.</param>
-        /// <remarks>If the map has lookups that are not cached, use the method with an id instead, because they are fetched
-        /// while the reader is open, i.e. they need a second connection, and fail within a transaction of MySql.</remarks>
         Task LoadObjectFieldsAsync<T>(T instance, ILightDataReader reader) where T : class;
 
         /// <summary>
@@ -225,8 +223,6 @@ namespace A5Soft.DAL.Core
         /// <param name="instance">an instance of the business object to init the fields for</param>
         /// <param name="reader">reader for the data that was fetched by
         /// <see cref="GetInitReaderAsync{T}(SqlParam[], CancellationToken)"/>.</param>
-        /// <remarks>If the map has lookups that are not cached, use the method with parameters instead, because they are fetched
-        /// while the reader is open, i.e. they need a second connection, and fail within a transaction of MySql.</remarks>
         Task InitObjectFieldsAsync<T>(T instance, ILightDataReader reader) where T : class;
 
         /// <summary>

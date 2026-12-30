@@ -7,6 +7,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
     /// <summary>
     /// Wrapper for <see cref="ILookupResolver"/> and <see cref="IOrmService"/> to simplify calls.
     /// </summary>
+    /// <remarks>The lookups are fetched outside of the current transaction, i.e. on another connection, because the resolver
+    /// caches them, i.e. should not see changes that could be rolled back.</remarks>
     public class OrmServiceLookupResolver
     {
         private readonly IOrmService _service;
@@ -26,7 +28,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             if (!id.HasValue) return null;
 
-            return await _resolver.FetchLookupAsync<TLookup>(_service, id.Value, ct)
+            return await _service.Agent.FetchOutsideTransactionAsync(
+                () => _resolver.FetchLookupAsync<TLookup>(_service, id.Value, ct))
                 .ConfigureAwait(false);
         }
 
@@ -37,7 +40,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             if (!id.HasValue) return null;
 
-            return await _resolver.FetchLookupAsync<TLookup>(_service, id.Value, ct)
+            return await _service.Agent.FetchOutsideTransactionAsync(
+                () => _resolver.FetchLookupAsync<TLookup>(_service, id.Value, ct))
                 .ConfigureAwait(false);
         }
 
@@ -48,7 +52,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             if (!id.HasValue) return null;
 
-            return await _resolver.FetchLookupAsync<TLookup>(_service, id.Value, ct)
+            return await _service.Agent.FetchOutsideTransactionAsync(
+                () => _resolver.FetchLookupAsync<TLookup>(_service, id.Value, ct))
                 .ConfigureAwait(false);
         }
 
@@ -59,7 +64,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             if (string.IsNullOrWhiteSpace(id)) return null;
 
-            return await _resolver.FetchLookupAsync<TLookup>(_service, id, ct)
+            return await _service.Agent.FetchOutsideTransactionAsync(
+                () => _resolver.FetchLookupAsync<TLookup>(_service, id, ct))
                 .ConfigureAwait(false);
         }
     }

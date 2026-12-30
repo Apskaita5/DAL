@@ -518,7 +518,7 @@ namespace A5Soft.DAL.Core.DbSchema
         /// <param name="schema">a schema of the database to copy the data</param>
         /// <param name="targetManager">the target Sql schema manager to copy the data to</param>
         /// <remarks>Required for <see cref="CloneDatabaseAsync">CloneDatabaseAsync</see> infrastructure.
-        /// Basically iterates tables, selects data, creates an IDataReader for the table and passes it to the 
+        /// Basically iterates tables, selects data, creates an ILightDataReader for the table and passes it to the
         /// <see cref="InsertTableDataAsync">InsertTableData</see> method of the target SqlAgent.</remarks>
         protected virtual async Task CopyData(Schema schema, SchemaManagerBase targetManager,
             IProgress<CloneProgressArgs> progress, CancellationToken ct)
@@ -526,61 +526,43 @@ namespace A5Soft.DAL.Core.DbSchema
             if (null == schema) throw new ArgumentNullException(nameof(schema));
             if (null == targetManager) throw new ArgumentNullException(nameof(targetManager));
 
-            var agent = Agent as AdoNetAgentBase ?? throw new NotSupportedException(
-                $"{GetType().Name} should override CopyData, because its agent does not inherit AdoNetAgentBase.");
-
             // reading a large table could take longer than any other query
-            agent = (AdoNetAgentBase)agent.GetCopy();
+            var agent = Agent.GetCopy();
             agent.QueryTimeOut = 0;
 
             // referenced tables first, because not all the databases can switch off foreign keys
             var tables = schema.GetTablesInCreateOrder();
 
-            var connection = await agent.OpenConnectionAsync(ct).ConfigureAwait(false);
-            try
+            progress?.Report(new CloneProgressArgs(CloneProgressArgs.Stage.FetchingRowCount, string.Empty, 0));
+
+            long totalRowCount = 0;
+            foreach (var table in tables)
             {
-                progress?.Report(new CloneProgressArgs(CloneProgressArgs.Stage.FetchingRowCount, string.Empty, 0));
-
-                long totalRowCount = 0;
-                foreach (var table in tables)
-                {
-                    var count = await agent.FetchUsingConnectionAsync(connection,
-                        GetSelectRowCountStatement(table), ct)
-                        .ConfigureAwait(false);
-                    totalRowCount += count.Rows[0].GetInt64(0);
-                    if (CloneCanceled(progress, ct)) return;
-                }
-
-                long currentRow = 0;
-                foreach (var table in tables)
-                {
-                    var currentProgress = totalRowCount > 0 ? (int)(100 * currentRow / totalRowCount) : 0;
-
-                    var statement = GetSelectRowsStatement(table);
-
-                    try
-                    {
-                        using (var command = agent.CreateCommand(connection, null, statement, null))
-                        using (var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false))
-                        {
-                            currentRow = await CallInsertTableDataAsync(targetManager, table, reader, totalRowCount,
-                                currentRow, currentProgress, progress, ct)
-                                .ConfigureAwait(false);
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        agent.ThrowIfSqlException(ex, statement);
-                        throw;
-                    }
-
-                    if (currentRow < 0) return;
-                }
-            }
-            finally
-            {
-                await AdoNetAgentBase.CloseAsync(connection)
+                var count = await agent.FetchTableRawAsync(GetSelectRowCountStatement(table), null, ct)
                     .ConfigureAwait(false);
+                totalRowCount += count.Rows[0].GetInt64(0);
+                if (CloneCanceled(progress, ct)) return;
+            }
+
+            long currentRow = 0;
+            foreach (var table in tables)
+            {
+                var currentProgress = totalRowCount > 0 ? (int)(100 * currentRow / totalRowCount) : 0;
+
+                var reader = await agent.GetReaderRawAsync(GetSelectRowsStatement(table), null, ct)
+                    .ConfigureAwait(false);
+                try
+                {
+                    currentRow = await CallInsertTableDataAsync(targetManager, table, reader, totalRowCount,
+                        currentRow, currentProgress, progress, ct)
+                        .ConfigureAwait(false);
+                }
+                finally
+                {
+                    await reader.CloseAsync().ConfigureAwait(false);
+                }
+
+                if (currentRow < 0) return;
             }
         }
 
@@ -598,12 +580,12 @@ namespace A5Soft.DAL.Core.DbSchema
         /// <param name="target">the SqlAgent to invoke the <see cref="InsertTableDataAsync">InsertTableDataAsync</see>
         /// method on</param>
         /// <param name="table">a schema of the table to insert the data to</param>
-        /// <param name="reader">an IDataReader to read the table data from</param>
+        /// <param name="reader">a reader to read the table data from</param>
         /// <remarks>Required for <see cref="CloneDatabaseAsync">CloneDatabaseAsync</see> infrastructure.
         /// The insert is performed using a transaction that is already initiated by the 
         /// <see cref="CloneDatabaseAsync">CloneDatabaseAsync</see>.</remarks>
         protected static Task<long> CallInsertTableDataAsync(SchemaManagerBase target, TableSchema table,
-            IDataReader reader, long totalRowCount, long currentRow, int currentProgress,
+            ILightDataReader reader, long totalRowCount, long currentRow, int currentProgress,
             IProgress<CloneProgressArgs> progress, CancellationToken ct)
         {
             return target.InsertTableDataAsync(table, reader, totalRowCount, currentRow, currentProgress, progress, ct);
@@ -613,19 +595,16 @@ namespace A5Soft.DAL.Core.DbSchema
         /// Inserts table data from the reader to the current SqlAgent instance,
         /// </summary>
         /// <param name="table">a schema of the table to insert the data to</param>
-        /// <param name="reader">an IDataReader to read the table data from.</param>
+        /// <param name="reader">a reader to read the table data from.</param>
         /// <remarks>Required for <see cref="CloneDatabaseAsync">CloneDatabaseAsync</see> infrastructure.
         /// The insert is performed using a transaction that is already initiated by the 
         /// <see cref="CloneDatabaseAsync">CloneDatabaseAsync</see>.</remarks>
-        protected virtual async Task<long> InsertTableDataAsync(TableSchema table, IDataReader reader,
+        protected virtual async Task<long> InsertTableDataAsync(TableSchema table, ILightDataReader reader,
             long totalRowCount, long currentRow, int currentProgress, IProgress<CloneProgressArgs> progress,
             CancellationToken ct)
         {
             if (null == table) throw new ArgumentNullException(nameof(table));
             if (null == reader) throw new ArgumentNullException(nameof(reader));
-
-            var prefix = (Agent as AdoNetAgentBase)?.ParameterPrefix ?? throw new NotSupportedException(
-                $"{GetType().Name} should override InsertTableDataAsync, because its agent does not inherit AdoNetAgentBase.");
 
             var values = new List<object>(); // of all the rows that are not inserted yet
             var rowCount = 0;
@@ -639,7 +618,7 @@ namespace A5Soft.DAL.Core.DbSchema
                 if (names?.Length != values.Count)
                 {
                     names = Enumerable.Range(0, values.Count).Select(i => $"P{i}").ToArray();
-                    statement = GetInsertRowsStatement(table, names.Select(n => prefix + n).ToArray());
+                    statement = GetInsertRowsStatement(table, names.Select(n => Agent.ParameterPrefix + n).ToArray());
                 }
 
                 await Agent.ExecuteCommandRawAsync(statement, values.Select((v, i) => SqlParam.Create(names[i], v)).ToArray())
@@ -658,7 +637,7 @@ namespace A5Soft.DAL.Core.DbSchema
                 }
             }
 
-            while (reader.Read())
+            while (await reader.ReadAsync().ConfigureAwait(false))
             {
                 var row = new object[table.Fields.Count];
                 var rowSize = 0L;
@@ -705,14 +684,14 @@ namespace A5Soft.DAL.Core.DbSchema
         /// </summary>
         /// <param name="table">a schema of the table</param>
         protected virtual string GetSelectRowCountStatement(TableSchema table)
-            => $"SELECT COUNT(*) FROM {QuoteName(table.Name)}";
+            => $"SELECT COUNT(*) FROM {Agent.QuoteName(table.Name)}";
 
         /// <summary>
         /// Gets a query for all the rows of the table. Used to clone a database.
         /// </summary>
         /// <param name="table">a schema of the table; the fields should be selected in the same order</param>
         protected virtual string GetSelectRowsStatement(TableSchema table)
-            => $"SELECT {string.Join(", ", table.Fields.Select(f => QuoteName(f.Name)))} FROM {QuoteName(table.Name)}";
+            => $"SELECT {string.Join(", ", table.Fields.Select(f => Agent.QuoteName(f.Name)))} FROM {Agent.QuoteName(table.Name)}";
 
         /// <summary>
         /// Gets a statement that inserts one or more rows, see <see cref="RowsPerInsert"/>. Used to clone a database.
@@ -726,12 +705,9 @@ namespace A5Soft.DAL.Core.DbSchema
             var rows = Enumerable.Range(0, parameters.Length / fieldCount)
                 .Select(r => $"({string.Join(", ", parameters, r * fieldCount, fieldCount)})");
 
-            return $"INSERT INTO {QuoteName(table.Name)}({string.Join(", ", table.Fields.Select(f => QuoteName(f.Name)))})"
+            return $"INSERT INTO {Agent.QuoteName(table.Name)}({string.Join(", ", table.Fields.Select(f => Agent.QuoteName(f.Name)))})"
                 + $" VALUES{string.Join(", ", rows)}";
         }
-
-        private string QuoteName(string name)
-            => (Agent as AdoNetAgentBase)?.QuoteName(name) ?? name.ToConventional(Agent);
 
         private static readonly string[] ParamLetters = new string[]{"A", "B", "C", "D", "E",
             "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "Q", "P", "R", "S", "T", "U", "V", "Z", "W"};

@@ -42,6 +42,10 @@ namespace A5Soft.DAL.SQLite
     /// '2026-12-31' is less than '2026-12-31 00:00:00'. Texts are case sensitive (unlike in MySql), and LIKE only ignores
     /// the case of the letters a-z. The length of a text and the range of a number are not checked, i.e. SQLite saves
     /// values that MySql refuses.</para>
+    /// <para>Connections. The pool is not limited, but a transaction that has changed more than about 2 MB locks the whole file
+    /// for the other connections, incl. the one that fetches the lookups that are not cached within the transaction, i.e.
+    /// "database is locked" after the timeout. For such transactions switch the file to the WAL mode once by
+    /// PRAGMA journal_mode=WAL (not for a file on a network drive).</para>
     /// </remarks>
     public class SqliteAgent : AdoNetAgentBase
     {
@@ -123,10 +127,10 @@ namespace A5Soft.DAL.SQLite
         #region AdoNetAgentBase Implementation
 
         /// <inheritdoc />
-        protected override string ParameterPrefix => "$";
+        public override string ParameterPrefix => "$";
 
         /// <inheritdoc />
-        protected override string QuoteName(string name) => $"`{name.ToConventional(this)}`";
+        public override string QuoteName(string name) => $"`{name.ToConventional(this)}`";
 
         /// <inheritdoc />
         protected override async Task<DbConnection> OpenConnectionAsync(CancellationToken cancellationToken = default)
