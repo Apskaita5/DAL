@@ -30,6 +30,9 @@ namespace A5Soft.DAL.SQLite
         /// </summary>
         public override string SqlImplementationId => SqliteAgent.ImplementationId;
 
+        /// <inheritdoc />
+        /// <remarks>There is only one type for the decimals, the texts, the binary data and the generated keys.</remarks>
+        protected override bool IsActualSchemaComplete => false;
 
         #region Create And Drop Database
 
@@ -103,7 +106,10 @@ namespace A5Soft.DAL.SQLite
             if (schema.Tables.Count < 1) throw new ArgumentException(
                 "Database schema should contain at least one table.", nameof(schema));
             // a name of an index is unique within the database, not only within the table
-            if (!schema.AllIndexesUnique()) schema.SetSafeIndexNames();
+            var duplicates = schema.GetDuplicateIndexNames();
+            if (duplicates.Count > 0) throw new ArgumentException("SQLite needs index names that are unique within the"
+                + $" database, but these are not: {string.Join(", ", duplicates)}. Change them, e.g. by"
+                + " Schema.SetSafeIndexNames.", nameof(schema));
         }
 
         private void CheckNoTransaction(string action)
@@ -145,10 +151,10 @@ namespace A5Soft.DAL.SQLite
             // unique first, because only one index per field could be described
             var indexes = await Agent.FetchTableRawAsync(@"
                 SELECT t.name AS TABLE_NAME, MIN(f.name) AS FIELD_NAME, i.name AS INDEX_NAME, i.`unique` AS IS_UNIQUE
-                FROM sqlite_master t JOIN pragma_index_list(t.name) i JOIN pragma_index_info(i.name) f
-                WHERE t.type = 'table' AND i.origin = 'c' AND i.partial = 0
+                FROM sqlite_master t JOIN pragma_index_list(t.name) i JOIN pragma_index_xinfo(i.name) f
+                WHERE t.type = 'table' AND i.origin = 'c' AND i.partial = 0 AND f.key = 1
                 GROUP BY t.name, i.name
-                HAVING COUNT(*) = 1 AND COUNT(f.name) = 1
+                HAVING COUNT(*) = 1 AND COUNT(f.name) = 1 AND MIN(f.coll) = 'BINARY'
                 ORDER BY i.`unique` DESC, i.name", null, cancellationToken)
                 .ConfigureAwait(false);
 
@@ -250,8 +256,8 @@ namespace A5Soft.DAL.SQLite
                 case "TINYINT": return DbDataType.IntegerTiny;
                 case "TEXT": return DbDataType.Text;
                 case "VARCHAR": return DbDataType.VarChar;
-                default: throw new NotImplementedException(
-                    $"SQLite database data type {nativeType} of the field {fieldName} is unknown.");
+                default: throw new NotSupportedException(
+               $"SQLite database data type {nativeType} of the field {fieldName} is unknown.");
             }
         }
 
@@ -354,6 +360,17 @@ namespace A5Soft.DAL.SQLite
 
         #region Statements
 
+        /// <summary>
+        /// The first statement of the replacement of a table that depends on the names: the other tables, views etc.
+        /// should reference the new table by the same name.
+        /// </summary>
+        internal const string ReplaceTableStart = "PRAGMA legacy_alter_table = ON;";
+
+        /// <summary>
+        /// The end of the replacement of a table, i.e. all the indexes that a schema describes are created already.
+        /// </summary>
+        internal const string ReplaceTableEnd = "PRAGMA legacy_alter_table = OFF;";
+
         /// <inheritdoc />
         protected override List<string> GetCreateTableStatements(TableSchema table)
         {
@@ -449,8 +466,7 @@ namespace A5Soft.DAL.SQLite
                 // ignored within a transaction, i.e. only needed if the statements are executed by the client;
                 // otherwise dropping the table would delete the rows that reference it
                 "PRAGMA foreign_keys = OFF;",
-                // the other tables, views etc. should reference the new table by the same name
-                "PRAGMA legacy_alter_table = ON;",
+                ReplaceTableStart,
                 $"CREATE TABLE {temporaryName}({string.Join(", ", newTable.Fields.Select(GetFieldDefinition))});"
             };
             if (names.Count > 0) result.Add($"INSERT INTO {temporaryName}({string.Join(", ", names)})"
@@ -466,7 +482,7 @@ namespace A5Soft.DAL.SQLite
             result.Add($"DROP TABLE {Quote(table.Name)};");
             result.Add($"ALTER TABLE {temporaryName} RENAME TO {Quote(table.Name)};");
             result.AddRange(newTable.Fields.SelectMany(f => GetIndexStatements(newTable, f)));
-            result.Add("PRAGMA legacy_alter_table = OFF;");
+            result.Add(ReplaceTableEnd);
             result.Add("PRAGMA foreign_keys = ON;");
 
             return result;
@@ -537,7 +553,7 @@ namespace A5Soft.DAL.SQLite
                 case DbDataType.Blob:
                 case DbDataType.BlobMedium:
                 case DbDataType.BlobLong: return "BLOB";
-                default: throw new NotImplementedException($"Data type {field.DataType} is not implemented.");
+                default: throw new NotSupportedException($"Data type {field.DataType} is not implemented.");
             }
         }
 
@@ -569,7 +585,7 @@ namespace A5Soft.DAL.SQLite
                 case ForeignKeyActionType.Restrict: return "RESTRICT";
                 case ForeignKeyActionType.Cascade: return "CASCADE";
                 case ForeignKeyActionType.SetNull: return "SET NULL";
-                default: throw new NotImplementedException($"Foreign key action {action} is not implemented.");
+                default: throw new NotSupportedException($"Foreign key action {action} is not implemented.");
             }
         }
 

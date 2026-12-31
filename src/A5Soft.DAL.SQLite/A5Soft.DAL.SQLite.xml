@@ -35,6 +35,10 @@
             '2026-12-31' is less than '2026-12-31 00:00:00'. Texts are case sensitive (unlike in MySql), and LIKE only ignores
             the case of the letters a-z. The length of a text and the range of a number are not checked, i.e. SQLite saves
             values that MySql refuses.</para>
+            <para>Connections. The pool is not limited, but a transaction that has changed more than about 2 MB locks the whole file
+            for the other connections, incl. the one that fetches the lookups that are not cached within the transaction, i.e.
+            "database is locked" after the timeout. For such transactions switch the file to the WAL mode once by
+            PRAGMA journal_mode=WAL (not for a file on a network drive).</para>
             </remarks>
         </member>
         <member name="M:A5Soft.DAL.SQLite.SqliteAgent.#ctor(System.String,System.String,A5Soft.DAL.Core.ISqlDictionary)">
@@ -157,6 +161,14 @@
             <remarks>Foreign keys are switched off, because a table is changed by replacing it with a new one,
             and dropping the old one would delete the rows that reference it. They are checked at the end.</remarks>
         </member>
+        <member name="M:A5Soft.DAL.SQLite.SqliteAgent.FetchOtherObjectsAsync(System.Data.Common.DbConnection,System.Data.Common.DbTransaction)">
+            <summary>
+            Fetches the statements of all the triggers and the indexes that a schema cannot describe, i.e. those of several
+            fields, of an expression, of a part of the rows or with a collation. They are created by
+            <see cref="M:A5Soft.DAL.Core.DbSchema.Fluent.UpgradeBuilder.ExecuteSql(System.String)"/>.
+            </summary>
+            <returns>statements by the names</returns>
+        </member>
         <member name="T:A5Soft.DAL.SQLite.SqliteOrmService">
             <summary>
             SQLite implementation of micro ORM.
@@ -196,6 +208,10 @@
             Gets an id of the concrete SQL implementation, i.e. sqlite.
             The id is used to check for SqlAgent implementation mismatch.
             </summary>
+        </member>
+        <member name="P:A5Soft.DAL.SQLite.SqliteSchemaManager.IsActualSchemaComplete">
+            <inheritdoc />
+            <remarks>There is only one type for the decimals, the texts, the binary data and the generated keys.</remarks>
         </member>
         <member name="M:A5Soft.DAL.SQLite.SqliteSchemaManager.GetCreateDatabaseSql(A5Soft.DAL.Core.DbSchema.Schema)">
             <summary>
@@ -243,6 +259,17 @@
             <param name="actualSchema">the schema to check for inconsistencies (and repair)</param>
             <remarks>SQLite can only add fields and indexes. For any other change the whole table is replaced,
             therefore all such differences of a table are returned as a single error.</remarks>
+        </member>
+        <member name="F:A5Soft.DAL.SQLite.SqliteSchemaManager.ReplaceTableStart">
+            <summary>
+            The first statement of the replacement of a table that depends on the names: the other tables, views etc.
+            should reference the new table by the same name.
+            </summary>
+        </member>
+        <member name="F:A5Soft.DAL.SQLite.SqliteSchemaManager.ReplaceTableEnd">
+            <summary>
+            The end of the replacement of a table, i.e. all the indexes that a schema describes are created already.
+            </summary>
         </member>
         <member name="M:A5Soft.DAL.SQLite.SqliteSchemaManager.GetCreateTableStatements(A5Soft.DAL.Core.DbSchema.TableSchema)">
             <inheritdoc />

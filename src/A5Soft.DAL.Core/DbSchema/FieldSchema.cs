@@ -10,6 +10,10 @@ namespace A5Soft.DAL.Core.DbSchema
     [Serializable]
     public sealed class FieldSchema
     {
+        /// <summary>
+        /// The longest name of an index, a limit of MySql. SQLite does not have a limit.
+        /// </summary>
+        public const int MaxIndexNameLength = 64;
 
         #region Private Fields
 
@@ -191,9 +195,7 @@ namespace A5Soft.DAL.Core.DbSchema
         /// <summary>
         /// Initializes a new DbFieldSchema instance.
         /// </summary>
-        public FieldSchema()
-        {
-        }
+        public FieldSchema() { }
 
 
         /// <summary>
@@ -231,7 +233,6 @@ namespace A5Soft.DAL.Core.DbSchema
             return result;
         }
 
-
         /// <summary>
         /// Gets the list of all the data errors for the DbFieldSchema instance as a per property dictionary.
         /// </summary>
@@ -259,6 +260,10 @@ namespace A5Soft.DAL.Core.DbSchema
 
             if (_indexType != IndexType.None && _indexType != IndexType.Primary && _indexName.IsNullOrWhiteSpace())
                 AddError(result, nameof(IndexName), "Index name is not specified.");
+
+            if (_indexType != IndexType.None && _indexType != IndexType.Primary && _indexName.Length > MaxIndexNameLength)
+                AddError(result, nameof(IndexName), $"Index name {_indexName} has {_indexName.Length} characters,"
+                    + $" but only {MaxIndexNameLength} are allowed. Set a shorter name.");
 
             if ((_indexType == IndexType.ForeignKey || _indexType == IndexType.ForeignPrimary) &&
                 _refTable.IsNullOrWhiteSpace())

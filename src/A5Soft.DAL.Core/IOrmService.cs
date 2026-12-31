@@ -26,9 +26,11 @@ namespace A5Soft.DAL.Core
         /// Fetches a business object of type T by its primary key using integrated micro ORM.
         /// </summary>
         /// <typeparam name="T">a type of a business object to fetch</typeparam>
-        /// <param name="id">primary key value</param>
+        /// <param name="id">primary key value, e.g. a Guid, not its text</param>
         /// <param name="cancellationToken">a cancellation token (if any)</param>
         /// <returns>null if there is no such business object</returns>
+        /// <remarks>The lists of <see cref="ChildListQueryMap{TParent, TChild, TKey}"/> are not loaded, i.e. keep their
+        /// initial value.</remarks>
         Task<T> FetchEntityAsync<T>(object id, CancellationToken cancellationToken = default) where T : class;
 
         /// <summary>
@@ -43,8 +45,11 @@ namespace A5Soft.DAL.Core
         /// Fetches a list of query results of type T using integrated micro ORM.
         /// </summary>
         /// <typeparam name="T">a type of a query result to fetch</typeparam>
-        /// <param name="parameters">query parameters (if any)</param> 
+        /// <param name="parameters">query parameters (if any)</param>
         /// <param name="cancellationToken">a cancellation token (if any)</param>
+        /// <remarks>Children that are mapped by <see cref="ChildListMap{TParent, TChild}"/> or
+        /// <see cref="ChildMap{TParent, TChild}"/> are not loaded, i.e. keep their initial value. Use
+        /// <see cref="ChildListQueryMap{TParent, TChild, TKey}"/> or <see cref="FetchEntityAsync{T}"/>.</remarks>
         Task<List<T>> QueryAsync<T>(SqlParam[] parameters, CancellationToken cancellationToken = default) where T : class;
 
         /// <summary>
@@ -54,7 +59,9 @@ namespace A5Soft.DAL.Core
         /// <param name="queryToken">custom query token</param>
         /// <param name="parameters">query parameters (if any)</param>
         /// <param name="cancellationToken">a cancellation token (if any)</param>
-        /// <returns></returns>
+        /// <remarks>Children that are mapped by <see cref="ChildListMap{TParent, TChild}"/> or
+        /// <see cref="ChildMap{TParent, TChild}"/> are not loaded, i.e. keep their initial value. Use
+        /// <see cref="ChildListQueryMap{TParent, TChild, TKey}"/> or <see cref="FetchEntityAsync{T}"/>.</remarks>
         Task<List<T>> CustomQueryAsync<T>(string queryToken, SqlParam[] parameters,
             CancellationToken cancellationToken = default) where T : class;
 

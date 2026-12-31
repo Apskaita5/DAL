@@ -17,7 +17,6 @@ namespace A5Soft.DAL.Core
 
         // not static, because a transaction of one agent should not be used by another one
         private readonly AsyncLocal<ActiveTransaction> _asyncTransaction = new AsyncLocal<ActiveTransaction>();
-        private ActiveTransaction _instanceTransaction;
         private int _queryTimeOut = DefaultQueryTimeOut;
         // shared by an agent and its copies, null if there is no server or nobody wants to know
         private readonly HealthMonitor _health;
@@ -37,7 +36,6 @@ namespace A5Soft.DAL.Core
             _health = agentToClone._health;
         }
 
-
         #region Methods That Depend On The Database
 
         /// <summary>
@@ -54,7 +52,9 @@ namespace A5Soft.DAL.Core
         protected abstract Task<long> ExecuteInsertCommandAsync(DbCommand command);
 
         /// <summary>
-        /// Converts an exception of the ADO.NET provider. Should return null for all the other exceptions.
+        /// Converts an exception of the ADO.NET provider, sets its <see cref="SqlException.Kind"/>.
+        /// Should return null for all the other exceptions and a <see cref="SqlTransientException"/>
+        /// for the temporary problems, incl. a lost connection.
         /// </summary>
         /// <param name="exception">an exception to convert</param>
         /// <param name="statement">an SQL statement (and its parameters) that caused the exception</param>
@@ -133,12 +133,8 @@ namespace A5Soft.DAL.Core
 
         private ActiveTransaction CurrentTransaction
         {
-            get => UseTransactionPerInstance ? _instanceTransaction : _asyncTransaction.Value;
-            set
-            {
-                if (UseTransactionPerInstance) _instanceTransaction = value;
-                else _asyncTransaction.Value = value;
-            }
+            get => _asyncTransaction.Value;
+            set => _asyncTransaction.Value = value;
         }
 
         /// <inheritdoc />
@@ -202,21 +198,25 @@ namespace A5Soft.DAL.Core
         {
             var current = CurrentTransaction;
 
-            var transaction = GetActiveTransaction();
+            // if it fails, the connection is closed by the rollback
+            _ = await SaveAsync(CommitAsync(GetActiveTransaction())).ConfigureAwait(false);
 
+            await CloseAsync(current.Connection).ConfigureAwait(false);
+        }
+
+        private async Task<bool> CommitAsync(DbTransaction transaction)
+        {
             try
             {
                 await transaction.CommitAsync()
                     .ConfigureAwait(false);
+                return true;
             }
             catch (Exception ex)
             {
-                // the connection is closed by the rollback
                 ThrowIfSqlException(ex, "COMMIT");
                 throw;
             }
-
-            await CloseAsync(current.Connection).ConfigureAwait(false);
         }
 
         /// <inheritdoc />
@@ -241,6 +241,14 @@ namespace A5Soft.DAL.Core
                 await CloseAsync(current.Connection).ConfigureAwait(false);
             }
         }
+
+        /// <summary>
+        /// Checks if the database has rolled back the whole transaction because of the exception, e.g. after a deadlock,
+        /// but the provider does not notice it, i.e. the next statements would be executed and saved without a transaction.
+        /// By default false.
+        /// </summary>
+        /// <param name="exception">an exception of a statement</param>
+        protected virtual bool IsTransactionAborted(SqlException exception) => false;
 
         #endregion
 
@@ -363,7 +371,9 @@ namespace A5Soft.DAL.Core
         /// <inheritdoc />
         public override Task<long> ExecuteInsertRawAsync(string insertStatement, SqlParam[] parameters)
         {
-            return ExecuteAsync(insertStatement, parameters, ExecuteInsertCommandAsync);
+            var result = ExecuteAsync(insertStatement, parameters, ExecuteInsertCommandAsync);
+
+            return IsTransactionInProgress ? result : SaveAsync(result);
         }
 
         /// <inheritdoc />
@@ -375,7 +385,9 @@ namespace A5Soft.DAL.Core
         /// <inheritdoc />
         public override Task<int> ExecuteCommandRawAsync(string statement, SqlParam[] parameters)
         {
-            return ExecuteAsync(statement, parameters, command => command.ExecuteNonQueryAsync());
+            var result = ExecuteAsync(statement, parameters, command => command.ExecuteNonQueryAsync());
+
+            return IsTransactionInProgress ? result : SaveAsync(result);
         }
 
         /// <inheritdoc />
@@ -387,7 +399,7 @@ namespace A5Soft.DAL.Core
             if (IsTransactionInProgress) throw new InvalidOperationException(
                 "Cannot execute a batch while a transaction is in progress.");
 
-            _ = await UseConnectionAsync(async (connection, transaction) =>
+            _ = await SaveAsync(UseConnectionAsync(async (connection, transaction) =>
             {
                 foreach (var statement in statements.Where(s => !s.IsNullOrWhiteSpace()))
                 {
@@ -399,7 +411,7 @@ namespace A5Soft.DAL.Core
                     }).ConfigureAwait(false);
                 }
                 return true;
-            }, default).ConfigureAwait(false);
+            }, default)).ConfigureAwait(false);
         }
 
         #endregion
@@ -444,6 +456,42 @@ namespace A5Soft.DAL.Core
         }
 
         /// <summary>
+        /// Converts a timeout to seconds for ADO.NET.
+        /// </summary>
+        /// <param name="milliseconds">a timeout, zero for no limit</param>
+        protected static int ToSeconds(int milliseconds)
+        {
+            // zero is not used, because it means "do not wait for a lock" for some of the SQLite providers
+            return milliseconds < 1 ? int.MaxValue / 1000 : (int)((milliseconds + 999L) / 1000);
+        }
+
+        /// <summary>
+        /// Tells the health monitor about the error if it means trouble with the server, then does the same as
+        /// <see cref="ThrowIfSqlException"/>. Should be invoked before closing the connection, because its state
+        /// shows if it was lost.
+        /// </summary>
+        internal void OnQueryFailed(Exception exception, DbConnection connection, string statement, SqlParam[] parameters)
+        {
+            if (null != _health && (connection.State == ConnectionState.Broken || IsServerTrouble(exception)))
+                _health.QueryFailed(exception);
+            ThrowIfSqlException(exception, statement, parameters);
+        }
+
+        /// <summary>
+        /// Throws a converted exception if the exception is thrown by the ADO.NET provider. Otherwise does nothing,
+        /// i.e. the caller should rethrow the original one (in order not to lose its stack trace).
+        /// </summary>
+        internal void ThrowIfSqlException(Exception exception, string statement, SqlParam[] parameters = null)
+        {
+            var actualException = (exception as AggregateException)?.Flatten().InnerExceptions[0] ?? exception;
+            var result = ToSqlException(actualException, $"{statement} Parameters: {parameters.GetDescription()}");
+            if (null == result) return;
+
+            if (IsTransactionInProgress && IsTransactionAborted(result)) CurrentTransaction.AbortedBy = result;
+            throw result;
+        }
+
+        /// <summary>
         /// Opens a connection and tells the health monitor when it starts and ends.
         /// </summary>
         private Task<DbConnection> OpenMonitoredAsync(CancellationToken ct = default)
@@ -472,24 +520,6 @@ namespace A5Soft.DAL.Core
         /// </summary>
         private long QueryStarted() => _health?.QueryStarted() ?? 0;
 
-        /// <summary>
-        /// Tells the health monitor about the error if it means trouble with the server, then does the same as
-        /// <see cref="ThrowIfSqlException"/>. Should be invoked before closing the connection, because its state
-        /// shows if it was lost.
-        /// </summary>
-        internal void OnQueryFailed(Exception exception, DbConnection connection, string statement, SqlParam[] parameters)
-        {
-            if (null != _health && (connection.State == ConnectionState.Broken || IsServerTrouble(exception)))
-                _health.QueryFailed(exception);
-            ThrowIfSqlException(exception, statement, parameters);
-        }
-
-        private static int ToSeconds(int milliseconds)
-        {
-            // zero is not used, because it means "do not wait for a lock" for some of the SQLite providers
-            return milliseconds < 1 ? int.MaxValue / 1000 : (int)((milliseconds + 999L) / 1000);
-        }
-
         private DbTransaction GetActiveTransaction()
         {
             var current = CurrentTransaction;
@@ -500,14 +530,6 @@ namespace A5Soft.DAL.Core
 
             return current?.Transaction;
         }
-
-        /// <summary>
-        /// Checks if the database has rolled back the whole transaction because of the exception, e.g. after a deadlock,
-        /// but the provider does not notice it, i.e. the next statements would be executed and saved without a transaction.
-        /// By default false.
-        /// </summary>
-        /// <param name="exception">an exception of a statement</param>
-        protected virtual bool IsTransactionAborted(SqlException exception) => false;
 
         private async Task<T> UseConnectionAsync<T>(Func<DbConnection, DbTransaction, Task<T>> method, CancellationToken ct)
         {
@@ -558,17 +580,20 @@ namespace A5Soft.DAL.Core
         }
 
         /// <summary>
-        /// Throws a converted exception if the exception is thrown by the ADO.NET provider. Otherwise does nothing,
-        /// i.e. the caller should rethrow the original one (in order not to lose its stack trace).
+        /// Waits for a statement that saves the changes at once, i.e. a COMMIT or any statement without a transaction. If the
+        /// connection is lost, it is not known whether they were saved, i.e. it is not safe to try again.
         /// </summary>
-        internal void ThrowIfSqlException(Exception exception, string statement, SqlParam[] parameters = null)
+        private static async Task<T> SaveAsync<T>(Task<T> statement)
         {
-            var actualException = (exception as AggregateException)?.Flatten().InnerExceptions[0] ?? exception;
-            var result = ToSqlException(actualException, $"{statement} Parameters: {parameters.GetDescription()}");
-            if (null == result) return;
-
-            if (IsTransactionInProgress && IsTransactionAborted(result)) CurrentTransaction.AbortedBy = result;
-            throw result;
+            try
+            {
+                return await statement.ConfigureAwait(false);
+            }
+            catch (SqlTransientException ex) when (ex.Kind == SqlErrorKind.ConnectionLost)
+            {
+                throw new SqlException($"It is not known whether the changes were saved. {ex.Message}",
+                    ex.Code, ex.Statement, ex.InnerException, ex.Kind);
+            }
         }
 
         private static async Task<LightDataTable> ReadTableAsync(DbCommand command, CancellationToken ct)

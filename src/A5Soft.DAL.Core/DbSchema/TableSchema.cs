@@ -10,10 +10,7 @@ namespace A5Soft.DAL.Core.DbSchema
     [Serializable]
     public sealed class TableSchema
     {
-
         #region Private Fields
-
-        private bool _IsProcessed = false;
 
         private string _name = string.Empty;
         private string _description = string.Empty;
@@ -21,7 +18,7 @@ namespace A5Soft.DAL.Core.DbSchema
         private List<FieldSchema> _fields = new List<FieldSchema>();
 
         #endregion
-         
+
         #region Properties
 
         /// <summary>
@@ -51,7 +48,7 @@ namespace A5Soft.DAL.Core.DbSchema
             get { return _fields; }
             set { _fields = value ?? new List<FieldSchema>(); }
         }
-                            
+
         /// <summary>
         /// Gets or sets a Guid of an extension that the table belongs to. Null for base schema.
         /// </summary>
@@ -60,8 +57,8 @@ namespace A5Soft.DAL.Core.DbSchema
         {
             get => _extensionGuid;
             internal set => _extensionGuid = value;
-        } 
-        
+        }
+
         #endregion
 
 
@@ -140,19 +137,12 @@ namespace A5Soft.DAL.Core.DbSchema
         }
 
 
-        internal void MarkAsNotProcessed()
+        internal List<TableSchema> GetListOrderedByForeignKey(List<TableSchema> fullList,
+            HashSet<TableSchema> processed)
         {
-            _IsProcessed = false;
-        }
-
-        internal List<TableSchema> GetListOrderedByForeignKey(List<TableSchema> fullList)
-        {
-
             var result = new List<TableSchema>();
 
-            if (_IsProcessed) return result;
-
-            _IsProcessed = true;
+            if (!processed.Add(this)) return result;
 
             foreach (var col in _fields)
             {
@@ -162,7 +152,7 @@ namespace A5Soft.DAL.Core.DbSchema
                     {
                         if (tbl._name.Trim().ToLowerInvariant() == col.RefTable.Trim().ToLowerInvariant())
                         {
-                            result.AddRange(tbl.GetListOrderedByForeignKey(fullList));
+                            result.AddRange(tbl.GetListOrderedByForeignKey(fullList, processed));
                             break;
                         }
                     }

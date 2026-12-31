@@ -12,7 +12,6 @@ namespace A5Soft.DAL.Core
     /// </summary>
     public interface ISchemaManager
     {
-
         /// <summary>
         /// Gets a <see cref="Schema">Schema</see> instance (a canonical database description) 
         /// for the current database.
@@ -44,7 +43,7 @@ namespace A5Soft.DAL.Core
         /// </summary>
         /// <param name="dbSchema">the database schema to get the create database script for</param>
         string GetCreateDatabaseSql(Schema dbSchema);
-          
+
         /// <summary>
         /// Creates a new database using DbSchema.
         /// </summary>
@@ -120,10 +119,14 @@ namespace A5Soft.DAL.Core
         /// Creates a clone of the database using another SqlAgent.
         /// </summary>
         /// <param name="cloneManager">an SQL schema manager to use when creating clone database</param>
-        /// <param name="schemaToUse">a database schema to use (enforce), 
-        /// if null the schema ir read from the database cloned</param>
+        /// <param name="schemaToUse">a database schema to use (enforce), if null the schema is read from the database cloned;
+        /// required when an SQLite database is cloned to another engine, because SQLite does not store e.g. the decimals</param>
         /// <param name="ct">a cancellation token (if any)</param>
         /// <param name="progress">a progress callback (if any)</param>
+        /// <exception cref="OperationCanceledException">The clone is cancelled. The new database stays, but without any
+        /// rows.</exception>
+        /// <remarks>All the tables are read in one transaction, i.e. as they were at the same moment. An SQLite database can be
+        /// read by the others in the meantime, but not changed.</remarks>
         Task CloneDatabaseAsync(SchemaManagerBase cloneManager, Schema schemaToUse,
             IProgress<CloneProgressArgs> progress = null, CancellationToken ct = default);
     }

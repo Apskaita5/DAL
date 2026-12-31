@@ -25,6 +25,10 @@
         /// MySql rounds it to whole seconds, e.g. the last tick of 2026-12-31 is saved as 2027-01-01 00:00:00. SQLite does not.
         /// </summary>
         DateTime,
+        /// <summary>
+        /// Do not map a field of this type. A TimeSpan is saved as a number (ticks), which MySql refuses here, and a DateTime
+        /// cannot be loaded from it. Use <see cref="IntegerBig"/> for a TimeSpan.
+        /// </summary>
         Time,
         Char,
         VarChar,

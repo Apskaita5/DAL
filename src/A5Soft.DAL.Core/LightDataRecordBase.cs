@@ -60,7 +60,7 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(i, true);
             if (value.TryConvertBool(out bool result)) return result;
-            throw new ConversionException(value, typeof(bool), i);
+            throw new ConversionException(value, typeof(bool), GetName(i));
         }
 
         /// <summary>
@@ -75,7 +75,7 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(i, true);
             if (value.TryConvertByte(out byte result)) return result;
-            throw new ConversionException(value, typeof(byte), i);
+            throw new ConversionException(value, typeof(byte), GetName(i));
         }
 
         /// <summary>
@@ -90,7 +90,7 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(i, true);
             if (value.TryConvertSByte(out sbyte result)) return result;
-            throw new ConversionException(value, typeof(sbyte), i);
+            throw new ConversionException(value, typeof(sbyte), GetName(i));
         }
 
         /// <summary>
@@ -104,7 +104,7 @@ namespace A5Soft.DAL.Core
         /// <returns></returns>
         public long GetBytes(int i, long fieldOffset, byte[] buffer, int bufferoffset, int length)
         {
-            throw new NotImplementedException();
+            throw new NotSupportedException();
         }
 
         /// <summary>
@@ -119,7 +119,7 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(i, true);
             if (value.TryConvertChar(out char result)) return result;
-            throw new ConversionException(value, typeof(char), i);
+            throw new ConversionException(value, typeof(char), GetName(i));
         }
 
         /// <summary>
@@ -134,7 +134,7 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(i, true);
             if (value.TryConvertGuid(out Guid result)) return result;
-            throw new ConversionException(value, typeof(Guid), i);
+            throw new ConversionException(value, typeof(Guid), GetName(i));
         }
 
         /// <summary>
@@ -149,7 +149,7 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(i, true);
             if (value.TryConvertInt16(out short result)) return result;
-            throw new ConversionException(value, typeof(short), i);
+            throw new ConversionException(value, typeof(short), GetName(i));
         }
 
         /// <summary>
@@ -164,7 +164,7 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(i, true);
             if (value.TryConvertInt32(out int result)) return result;
-            throw new ConversionException(value, typeof(int), i);
+            throw new ConversionException(value, typeof(int), GetName(i));
         }
 
         /// <summary>
@@ -179,7 +179,7 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(i, true);
             if (value.TryConvertInt64(out long result)) return result;
-            throw new ConversionException(value, typeof(long), i);
+            throw new ConversionException(value, typeof(long), GetName(i));
         }
 
         /// <summary>
@@ -194,7 +194,7 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(i, true);
             if (value.TryConvertUInt16(out ushort result)) return result;
-            throw new ConversionException(value, typeof(ushort), i);
+            throw new ConversionException(value, typeof(ushort), GetName(i));
         }
 
         /// <summary>
@@ -209,7 +209,7 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(i, true);
             if (value.TryConvertUInt32(out uint result)) return result;
-            throw new ConversionException(value, typeof(uint), i);
+            throw new ConversionException(value, typeof(uint), GetName(i));
         }
 
         /// <summary>
@@ -224,7 +224,7 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(i, true);
             if (value.TryConvertUInt64(out ulong result)) return result;
-            throw new ConversionException(value, typeof(ulong), i);
+            throw new ConversionException(value, typeof(ulong), GetName(i));
         }
 
         /// <summary>
@@ -239,7 +239,7 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(i, true);
             if (value.TryConvertFloat(out float result)) return result;
-            throw new ConversionException(value, typeof(float), i);
+            throw new ConversionException(value, typeof(float), GetName(i));
         }
 
         /// <summary>
@@ -254,7 +254,7 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(i, true);
             if (value.TryConvertDouble(out double result)) return result;
-            throw new ConversionException(value, typeof(double), i);
+            throw new ConversionException(value, typeof(double), GetName(i));
         }
 
         /// <summary>
@@ -281,7 +281,7 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(i, true);
             if (value.TryConvertDecimal(out decimal result)) return result;
-            throw new ConversionException(value, typeof(decimal), i);
+            throw new ConversionException(value, typeof(decimal), GetName(i));
         }
 
         /// <summary>
@@ -299,7 +299,7 @@ namespace A5Soft.DAL.Core
             var value = GetValueForCast(i, true);
 
             if (TryReadDateTime(value, out DateTime result)) return result;
-            throw new ConversionException(value, typeof(DateTime), i);
+            throw new ConversionException(value, typeof(DateTime), GetName(i));
         }
 
         /// <summary>
@@ -327,7 +327,7 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(i, true);
             if (value.TryConvertTimeSpan(out TimeSpan result)) return result;
-            throw new ConversionException(value, typeof(TimeSpan), i);
+            throw new ConversionException(value, typeof(TimeSpan), GetName(i));
         }
 
         /// <summary>
@@ -343,7 +343,7 @@ namespace A5Soft.DAL.Core
             // a reader returns a new array every time, only a row has to copy its value (performance fix)
             if (value is byte[] array && this is ILightDataReader) return array;
             if (value.TryConvertByteArray(out byte[] result)) return result;
-            throw new ConversionException(value, typeof(byte[]), i);
+            throw new ConversionException(value, typeof(byte[]), GetName(i));
         }
 
         /// <summary>
@@ -361,7 +361,7 @@ namespace A5Soft.DAL.Core
         {
             var value = GetValueForCast(i, true);
             if (value.TryConvertEnum(out T result)) return result;
-            throw new ConversionException(value, typeof(T), i);
+            throw new ConversionException(value, typeof(T), GetName(i));
         }
 
         /// <summary>
@@ -376,7 +376,7 @@ namespace A5Soft.DAL.Core
             var value = GetValueForCast(i, false);
             if (value.IsNullOrDbNull()) return null;
             if (value.TryConvertBool(out bool result)) return result;
-            throw new ConversionException(value, typeof(bool), i);
+            throw new ConversionException(value, typeof(bool), GetName(i));
         }
 
         /// <summary>
@@ -391,7 +391,7 @@ namespace A5Soft.DAL.Core
             var value = GetValueForCast(i, false);
             if (value.IsNullOrDbNull()) return null;
             if (value.TryConvertByte(out byte result)) return result;
-            throw new ConversionException(value, typeof(byte), i);
+            throw new ConversionException(value, typeof(byte), GetName(i));
         }
 
         /// <summary>
@@ -406,7 +406,7 @@ namespace A5Soft.DAL.Core
             var value = GetValueForCast(i, false);
             if (value.IsNullOrDbNull()) return null;
             if (value.TryConvertSByte(out sbyte result)) return result;
-            throw new ConversionException(value, typeof(sbyte), i);
+            throw new ConversionException(value, typeof(sbyte), GetName(i));
         }
 
         /// <summary>
@@ -421,7 +421,7 @@ namespace A5Soft.DAL.Core
             var value = GetValueForCast(i, false);
             if (value.IsNullOrDbNull()) return null;
             if (value.TryConvertChar(out char result)) return result;
-            throw new ConversionException(value, typeof(char), i);
+            throw new ConversionException(value, typeof(char), GetName(i));
         }
 
         /// <summary>
@@ -436,7 +436,7 @@ namespace A5Soft.DAL.Core
             var value = GetValueForCast(i, false);
             if (value.IsNullOrDbNull()) return null;
             if (value.TryConvertGuid(out Guid result)) return result;
-            throw new ConversionException(value, typeof(Guid), i);
+            throw new ConversionException(value, typeof(Guid), GetName(i));
         }
 
         /// <summary>
@@ -451,7 +451,7 @@ namespace A5Soft.DAL.Core
             var value = GetValueForCast(i, false);
             if (value.IsNullOrDbNull()) return null;
             if (value.TryConvertInt16(out short result)) return result;
-            throw new ConversionException(value, typeof(short), i);
+            throw new ConversionException(value, typeof(short), GetName(i));
         }
 
         /// <summary>
@@ -466,7 +466,7 @@ namespace A5Soft.DAL.Core
             var value = GetValueForCast(i, false);
             if (value.IsNullOrDbNull()) return null;
             if (value.TryConvertInt32(out int result)) return result;
-            throw new ConversionException(value, typeof(int), i);
+            throw new ConversionException(value, typeof(int), GetName(i));
         }
 
         /// <summary>
@@ -481,7 +481,7 @@ namespace A5Soft.DAL.Core
             var value = GetValueForCast(i, false);
             if (value.IsNullOrDbNull()) return null;
             if (value.TryConvertInt64(out long result)) return result;
-            throw new ConversionException(value, typeof(long), i);
+            throw new ConversionException(value, typeof(long), GetName(i));
         }
 
         /// <summary>
@@ -496,7 +496,7 @@ namespace A5Soft.DAL.Core
             var value = GetValueForCast(i, false);
             if (value.IsNullOrDbNull()) return null;
             if (value.TryConvertFloat(out float result)) return result;
-            throw new ConversionException(value, typeof(float), i);
+            throw new ConversionException(value, typeof(float), GetName(i));
         }
 
         /// <summary>
@@ -511,7 +511,7 @@ namespace A5Soft.DAL.Core
             var value = GetValueForCast(i, false);
             if (value.IsNullOrDbNull()) return null;
             if (value.TryConvertDouble(out double result)) return result;
-            throw new ConversionException(value, typeof(double), i);
+            throw new ConversionException(value, typeof(double), GetName(i));
         }
 
         /// <summary>
@@ -526,7 +526,7 @@ namespace A5Soft.DAL.Core
             var value = GetValueForCast(i, false);
             if (value.IsNullOrDbNull()) return null;
             if (value.TryConvertDecimal(out decimal result)) return result;
-            throw new ConversionException(value, typeof(decimal), i);
+            throw new ConversionException(value, typeof(decimal), GetName(i));
         }
 
         /// <summary>
@@ -545,7 +545,7 @@ namespace A5Soft.DAL.Core
             if (value.IsNullOrDbNull()) return null;
 
             if (TryReadDateTime(value, out DateTime result)) return result;
-            throw new ConversionException(value, typeof(DateTime), i);
+            throw new ConversionException(value, typeof(DateTime), GetName(i));
         }
 
         /// <summary>
@@ -560,7 +560,7 @@ namespace A5Soft.DAL.Core
             var value = GetValueForCast(i, false);
             if (value.IsNullOrDbNull()) return null;
             if (value.TryConvertUInt16(out ushort result)) return result;
-            throw new ConversionException(value, typeof(ushort), i);
+            throw new ConversionException(value, typeof(ushort), GetName(i));
         }
 
         /// <summary>
@@ -575,7 +575,7 @@ namespace A5Soft.DAL.Core
             var value = GetValueForCast(i, false);
             if (value.IsNullOrDbNull()) return null;
             if (value.TryConvertUInt32(out uint result)) return result;
-            throw new ConversionException(value, typeof(uint), i);
+            throw new ConversionException(value, typeof(uint), GetName(i));
         }
 
         /// <summary>
@@ -590,7 +590,7 @@ namespace A5Soft.DAL.Core
             var value = GetValueForCast(i, false);
             if (value.IsNullOrDbNull()) return null;
             if (value.TryConvertUInt64(out ulong result)) return result;
-            throw new ConversionException(value, typeof(ulong), i);
+            throw new ConversionException(value, typeof(ulong), GetName(i));
         }
 
         /// <summary>
@@ -619,7 +619,7 @@ namespace A5Soft.DAL.Core
             var value = GetValueForCast(i, false);
             if (value.IsNullOrDbNull()) return null;
             if (value.TryConvertTimeSpan(out TimeSpan result)) return result;
-            throw new ConversionException(value, typeof(TimeSpan), i);
+            throw new ConversionException(value, typeof(TimeSpan), GetName(i));
         }
 
         /// <summary>
@@ -640,7 +640,7 @@ namespace A5Soft.DAL.Core
             if (value.IsNullOrDbNull()) return null;
             if (value.TryConvertEnum(out T result)) return result;
 
-            throw new ConversionException(value, typeof(T), i);
+            throw new ConversionException(value, typeof(T), GetName(i));
         }
 
         #endregion
@@ -656,11 +656,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public bool GetBoolean(string columnName)
-        {
-            var value = GetValueForCast(columnName, true);
-            if (value.TryConvertBool(out bool result)) return result;
-            throw new ConversionException(value, typeof(bool), columnName);
-        }
+            => GetBoolean(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as byte.
@@ -671,11 +667,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public byte GetByte(string columnName)
-        {
-            var value = GetValueForCast(columnName, true);
-            if (value.TryConvertByte(out byte result)) return result;
-            throw new ConversionException(value, typeof(byte), columnName);
-        }
+            => GetByte(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as sbyte.
@@ -686,11 +678,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public sbyte GetSByte(string columnName)
-        {
-            var value = GetValueForCast(columnName, true);
-            if (value.TryConvertSByte(out sbyte result)) return result;
-            throw new ConversionException(value, typeof(sbyte), columnName);
-        }
+            => GetSByte(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as char.
@@ -701,11 +689,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public char GetChar(string columnName)
-        {
-            var value = GetValueForCast(columnName, true);
-            if (value.TryConvertChar(out char result)) return result;
-            throw new ConversionException(value, typeof(char), columnName);
-        }
+            => GetChar(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as Guid.
@@ -716,11 +700,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public Guid GetGuid(string columnName)
-        {
-            var value = GetValueForCast(columnName, true);
-            if (value.TryConvertGuid(out Guid result)) return result;
-            throw new ConversionException(value, typeof(Guid), columnName);
-        }
+            => GetGuid(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as Int16.
@@ -731,11 +711,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public short GetInt16(string columnName)
-        {
-            var value = GetValueForCast(columnName, true);
-            if (value.TryConvertInt16(out short result)) return result;
-            throw new ConversionException(value, typeof(short), columnName);
-        }
+            => GetInt16(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as Int32.
@@ -746,11 +722,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public int GetInt32(string columnName)
-        {
-            var value = GetValueForCast(columnName, true);
-            if (value.TryConvertInt32(out int result)) return result;
-            throw new ConversionException(value, typeof(int), columnName);
-        }
+            => GetInt32(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as Int64.
@@ -761,11 +733,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public long GetInt64(string columnName)
-        {
-            var value = GetValueForCast(columnName, true);
-            if (value.TryConvertInt64(out long result)) return result;
-            throw new ConversionException(value, typeof(long), columnName);
-        }
+            => GetInt64(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as ushort.
@@ -776,11 +744,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public ushort GetUInt16(string columnName)
-        {
-            var value = GetValueForCast(columnName, true);
-            if (value.TryConvertUInt16(out ushort result)) return result;
-            throw new ConversionException(value, typeof(ushort), columnName);
-        }
+            => GetUInt16(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as uint.
@@ -791,11 +755,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public uint GetUInt32(string columnName)
-        {
-            var value = GetValueForCast(columnName, true);
-            if (value.TryConvertUInt32(out uint result)) return result;
-            throw new ConversionException(value, typeof(uint), columnName);
-        }
+            => GetUInt32(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as ulong.
@@ -806,11 +766,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public ulong GetUInt64(string columnName)
-        {
-            var value = GetValueForCast(columnName, true);
-            if (value.TryConvertUInt64(out ulong result)) return result;
-            throw new ConversionException(value, typeof(ulong), columnName);
-        }
+            => GetUInt64(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as float.
@@ -821,11 +777,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public float GetFloat(string columnName)
-        {
-            var value = GetValueForCast(columnName, true);
-            if (value.TryConvertFloat(out float result)) return result;
-            throw new ConversionException(value, typeof(float), columnName);
-        }
+            => GetFloat(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as double.
@@ -836,11 +788,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public double GetDouble(string columnName)
-        {
-            var value = GetValueForCast(columnName, true);
-            if (value.TryConvertDouble(out double result)) return result;
-            throw new ConversionException(value, typeof(double), columnName);
-        }
+            => GetDouble(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as string.
@@ -850,9 +798,7 @@ namespace A5Soft.DAL.Core
         /// (that never throws as all types are convertible to string).</remarks>
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         public string GetString(string columnName)
-        {
-            return GetValueForCast(columnName, false).GetString();
-        }
+            => GetString(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as decimal.
@@ -863,11 +809,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public decimal GetDecimal(string columnName)
-        {
-            var value = GetValueForCast(columnName, true);
-            if (value.TryConvertDecimal(out decimal result)) return result;
-            throw new ConversionException(value, typeof(decimal), columnName);
-        }
+            => GetDecimal(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as DateTime.
@@ -880,12 +822,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public DateTime GetDateTime(string columnName)
-        {
-            var value = GetValueForCast(columnName, true);
-
-            if (TryReadDateTime(value, out DateTime result)) return result;
-            throw new ConversionException(value, typeof(DateTime), columnName);
-        }
+            => GetDateTime(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as DateTimeOffset.
@@ -896,9 +833,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public DateTimeOffset GetDateTimeOffset(string columnName)
-        {
-            return new DateTimeOffset(DateTime.SpecifyKind(GetDateTime(columnName), DateTimeKind.Utc));
-        }
+            => GetDateTimeOffset(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as TimeSpan.
@@ -909,11 +844,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="FormatException">Failed to convert null value.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public TimeSpan GetTimeSpan(string columnName)
-        {
-            var value = GetValueForCast(columnName, true);
-            if (value.TryConvertTimeSpan(out TimeSpan result)) return result;
-            throw new ConversionException(value, typeof(TimeSpan), columnName);
-        }
+            => GetTimeSpan(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as byte[].
@@ -923,11 +854,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public byte[] GetByteArray(string columnName)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.TryConvertByteArray(out byte[] result)) return result;
-            throw new ConversionException(value, typeof(byte[]), columnName);
-        }
+            => GetByteArray(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as an enumeration of type T. 
@@ -940,11 +867,7 @@ namespace A5Soft.DAL.Core
         /// or string/int value is not defined for the enumeration.</exception>
         /// <exception cref="ArgumentException">Type T is not an enumeration.</exception>
         public T GetEnum<T>(string columnName) where T : struct
-        {
-            var value = GetValueForCast(columnName, true);
-            if (value.TryConvertEnum(out T result)) return result;
-            throw new ConversionException(value, typeof(T), columnName);
-        }
+            => GetEnum<T>(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as boolean.
@@ -954,12 +877,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public bool? GetBooleanNullable(string columnName)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull()) return null;
-            if (value.TryConvertBool(out bool result)) return result;
-            throw new ConversionException(value, typeof(bool), columnName);
-        }
+            => GetNullableBoolean(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as byte.
@@ -969,12 +887,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public byte? GetByteNullable(string columnName)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull()) return null;
-            if (value.TryConvertByte(out byte result)) return result;
-            throw new ConversionException(value, typeof(byte), columnName);
-        }
+            => GetByteNullable(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as sbyte.
@@ -984,12 +897,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public sbyte? GetSByteNullable(string columnName)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull()) return null;
-            if (value.TryConvertSByte(out sbyte result)) return result;
-            throw new ConversionException(value, typeof(sbyte), columnName);
-        }
+            => GetSByteNullable(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as char.
@@ -999,12 +907,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public char? GetCharNullable(string columnName)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull()) return null;
-            if (value.TryConvertChar(out char result)) return result;
-            throw new ConversionException(value, typeof(char), columnName);
-        }
+            => GetCharNullable(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as Guid.
@@ -1014,12 +917,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public Guid? GetGuidNullable(string columnName)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull()) return null;
-            if (value.TryConvertGuid(out Guid result)) return result;
-            throw new ConversionException(value, typeof(Guid), columnName);
-        }
+            => GetGuidNullable(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as Int16.
@@ -1029,12 +927,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public short? GetInt16Nullable(string columnName)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull()) return null;
-            if (value.TryConvertInt16(out short result)) return result;
-            throw new ConversionException(value, typeof(short), columnName);
-        }
+            => GetInt16Nullable(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as Int32.
@@ -1044,12 +937,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public int? GetInt32Nullable(string columnName)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull()) return null;
-            if (value.TryConvertInt32(out int result)) return result;
-            throw new ConversionException(value, typeof(int), columnName);
-        }
+            => GetInt32Nullable(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as Int64.
@@ -1059,12 +947,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public long? GetInt64Nullable(string columnName)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull()) return null;
-            if (value.TryConvertInt64(out long result)) return result;
-            throw new ConversionException(value, typeof(long), columnName);
-        }
+            => GetInt64Nullable(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as float.
@@ -1074,12 +957,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public float? GetFloatNullable(string columnName)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull()) return null;
-            if (value.TryConvertFloat(out float result)) return result;
-            throw new ConversionException(value, typeof(float), columnName);
-        }
+            => GetFloatNullable(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as double.
@@ -1089,12 +967,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public double? GetDoubleNullable(string columnName)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull()) return null;
-            if (value.TryConvertDouble(out double result)) return result;
-            throw new ConversionException(value, typeof(double), columnName);
-        }
+            => GetDoubleNullable(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as decimal.
@@ -1104,12 +977,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public decimal? GetDecimalNullable(string columnName)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull()) return null;
-            if (value.TryConvertDecimal(out decimal result)) return result;
-            throw new ConversionException(value, typeof(decimal), columnName);
-        }
+            => GetDecimalNullable(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as DateTime.
@@ -1122,14 +990,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public DateTime? GetDateTimeNullable(string columnName)
-        {
-            var value = GetValueForCast(columnName, false);
-
-            if (value.IsNullOrDbNull()) return null;
-
-            if (TryReadDateTime(value, out DateTime result)) return result;
-            throw new ConversionException(value, typeof(DateTime), columnName);
-        }
+            => GetDateTimeNullable(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as ushort.
@@ -1139,12 +1000,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public ushort? GetUInt16Nullable(string columnName)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull()) return null;
-            if (value.TryConvertUInt16(out ushort result)) return result;
-            throw new ConversionException(value, typeof(ushort), columnName);
-        }
+            => GetUInt16Nullable(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as uint.
@@ -1154,12 +1010,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public uint? GetUInt32Nullable(string columnName)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull()) return null;
-            if (value.TryConvertUInt32(out uint result)) return result;
-            throw new ConversionException(value, typeof(uint), columnName);
-        }
+            => GetUInt32Nullable(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as ulong.
@@ -1169,12 +1020,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public ulong? GetUInt64Nullable(string columnName)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull()) return null;
-            if (value.TryConvertUInt64(out ulong result)) return result;
-            throw new ConversionException(value, typeof(ulong), columnName);
-        }
+            => GetUInt64Nullable(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as DateTimeOffset.
@@ -1184,11 +1030,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public DateTimeOffset? GetDateTimeOffsetNullable(string columnName)
-        {
-            var result = GetDateTimeNullable(columnName);
-            if (!result.HasValue) return null;
-            return new DateTimeOffset(DateTime.SpecifyKind(result.Value, DateTimeKind.Utc));
-        }
+            => GetDateTimeOffsetNullable(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as TimeSpan.
@@ -1198,12 +1040,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public TimeSpan? GetTimeSpanNullable(string columnName)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull()) return null;
-            if (value.TryConvertTimeSpan(out TimeSpan result)) return result;
-            throw new ConversionException(value, typeof(TimeSpan), columnName);
-        }
+            => GetTimeSpanNullable(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as an enumeration of type T. 
@@ -1214,15 +1051,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public T? GetEnumNullable<T>(string columnName) where T : struct
-        {
-            if (!typeof(T).IsEnum) throw new ArgumentException(
-                $"Type {typeof(T).FullName} is not an enumeration.");
-
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull()) return null;
-            if (value.TryConvertEnum(out T result)) return result;
-            throw new ConversionException(value, typeof(T), columnName);
-        }
+            => GetEnumNullable<T>(GetExistingOrdinal(columnName));
 
         #endregion
 
@@ -1244,18 +1073,10 @@ namespace A5Soft.DAL.Core
         public bool TryGetBoolean(int i, out bool result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
             if (value.TryConvertBool(out result)) return true;
+            if (ignoreFormatException || value.IsNullOrDbNull()) return false;
 
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(bool), i);
-
-            result = default;
-            return false;
+            throw new ConversionException(value, typeof(bool), GetName(i));
         }
 
         /// <summary>
@@ -1274,18 +1095,10 @@ namespace A5Soft.DAL.Core
         public bool TryGetByte(int i, out byte result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
             if (value.TryConvertByte(out result)) return true;
+            if (ignoreFormatException || value.IsNullOrDbNull()) return false;
 
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(byte), i);
-
-            result = default;
-            return false;
+            throw new ConversionException(value, typeof(byte), GetName(i));
         }
 
         /// <summary>
@@ -1304,18 +1117,10 @@ namespace A5Soft.DAL.Core
         public bool TryGetSByte(int i, out sbyte result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
             if (value.TryConvertSByte(out result)) return true;
+            if (ignoreFormatException || value.IsNullOrDbNull()) return false;
 
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(sbyte), i);
-
-            result = default;
-            return false;
+            throw new ConversionException(value, typeof(sbyte), GetName(i));
         }
 
         /// <summary>
@@ -1334,18 +1139,10 @@ namespace A5Soft.DAL.Core
         public bool TryGetChar(int i, out char result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
             if (value.TryConvertChar(out result)) return true;
+            if (ignoreFormatException || value.IsNullOrDbNull()) return false;
 
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(char), i);
-
-            result = default;
-            return false;
+            throw new ConversionException(value, typeof(char), GetName(i));
         }
 
         /// <summary>
@@ -1364,18 +1161,10 @@ namespace A5Soft.DAL.Core
         public bool TryGetGuid(int i, out Guid result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
             if (value.TryConvertGuid(out result)) return true;
+            if (ignoreFormatException || value.IsNullOrDbNull()) return false;
 
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(Guid), i);
-
-            result = default;
-            return false;
+            throw new ConversionException(value, typeof(Guid), GetName(i));
         }
 
         /// <summary>
@@ -1394,18 +1183,10 @@ namespace A5Soft.DAL.Core
         public bool TryGetInt16(int i, out short result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
             if (value.TryConvertInt16(out result)) return true;
+            if (ignoreFormatException || value.IsNullOrDbNull()) return false;
 
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(short), i);
-
-            result = default;
-            return false;
+            throw new ConversionException(value, typeof(short), GetName(i));
         }
 
         /// <summary>
@@ -1424,18 +1205,10 @@ namespace A5Soft.DAL.Core
         public bool TryGetInt32(int i, out int result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
             if (value.TryConvertInt32(out result)) return true;
+            if (ignoreFormatException || value.IsNullOrDbNull()) return false;
 
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(int), i);
-
-            result = default;
-            return false;
+            throw new ConversionException(value, typeof(int), GetName(i));
         }
 
         /// <summary>
@@ -1454,18 +1227,10 @@ namespace A5Soft.DAL.Core
         public bool TryGetInt64(int i, out Int64 result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
             if (value.TryConvertInt64(out result)) return true;
+            if (ignoreFormatException || value.IsNullOrDbNull()) return false;
 
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(long), i);
-
-            result = default;
-            return false;
+            throw new ConversionException(value, typeof(long), GetName(i));
         }
 
         /// <summary>
@@ -1484,18 +1249,10 @@ namespace A5Soft.DAL.Core
         public bool TryGetFloat(int i, out float result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
             if (value.TryConvertFloat(out result)) return true;
+            if (ignoreFormatException || value.IsNullOrDbNull()) return false;
 
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(float), i);
-
-            result = default;
-            return false;
+            throw new ConversionException(value, typeof(float), GetName(i));
         }
 
         /// <summary>
@@ -1514,18 +1271,10 @@ namespace A5Soft.DAL.Core
         public bool TryGetDouble(int i, out double result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
             if (value.TryConvertDouble(out result)) return true;
+            if (ignoreFormatException || value.IsNullOrDbNull()) return false;
 
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(double), i);
-
-            result = default;
-            return false;
+            throw new ConversionException(value, typeof(double), GetName(i));
         }
 
         /// <summary>
@@ -1544,18 +1293,10 @@ namespace A5Soft.DAL.Core
         public bool TryGetDecimal(int i, out decimal result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
             if (value.TryConvertDecimal(out result)) return true;
+            if (ignoreFormatException || value.IsNullOrDbNull()) return false;
 
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(decimal), i);
-
-            result = default;
-            return false;
+            throw new ConversionException(value, typeof(decimal), GetName(i));
         }
 
         /// <summary>
@@ -1576,18 +1317,10 @@ namespace A5Soft.DAL.Core
         public bool TryGetDateTime(int i, out DateTime result, bool ignoreFormatException = false)
         {
             var value = GetValueForCast(i, false);
-
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
             if (TryReadDateTime(value, out result)) return true;
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(DateTime), i);
+            if (ignoreFormatException || value.IsNullOrDbNull()) return false;
 
-            result = default;
-            return false;
+            throw new ConversionException(value, typeof(DateTime), GetName(i));
         }
 
         /// <summary>
@@ -1614,7 +1347,7 @@ namespace A5Soft.DAL.Core
 
             if (value.TryConvertByteArray(out result)) return true;
 
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(byte[]), i);
+            if (!ignoreFormatException) throw new ConversionException(value, typeof(byte[]), GetName(i));
 
             result = null;
             return false;
@@ -1637,22 +1370,11 @@ namespace A5Soft.DAL.Core
         /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertEnum{T}"/> method.</remarks>
         public bool TryGetEnum<T>(int i, out T result, bool ignoreFormatException = false) where T : struct
         {
-            if (!typeof(T).IsEnum) throw new ArgumentException(
-                $"Type {typeof(T).FullName} is not an enumeration.");
-
             var value = GetValueForCast(i, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
             if (value.TryConvertEnum(out result)) return true;
+            if (ignoreFormatException || value.IsNullOrDbNull()) return false;
 
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(T), i);
-
-            result = default;
-            return false;
+            throw new ConversionException(value, typeof(T), GetName(i));
         }
 
         #endregion
@@ -1673,21 +1395,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertBool"/> method.</remarks>
         public bool TryGetBoolean(string columnName, out bool result, bool ignoreFormatException = false)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
-            if (value.TryConvertBool(out result)) return true;
-
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(bool), columnName);
-
-            result = default;
-            return false;
-        }
+            => TryGetBoolean(GetExistingOrdinal(columnName), out result, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as byte.
@@ -1703,21 +1411,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertByte"/> method.</remarks>
         public bool TryGetByte(string columnName, out byte result, bool ignoreFormatException = false)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
-            if (value.TryConvertByte(out result)) return true;
-
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(byte), columnName);
-
-            result = default;
-            return false;
-        }
+            => TryGetByte(GetExistingOrdinal(columnName), out result, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as sbyte.
@@ -1733,21 +1427,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertSByte"/> method.</remarks>
         public bool TryGetSByte(string columnName, out sbyte result, bool ignoreFormatException = false)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
-            if (value.TryConvertSByte(out result)) return true;
-
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(sbyte), columnName);
-
-            result = default;
-            return false;
-        }
+            => TryGetSByte(GetExistingOrdinal(columnName), out result, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as char.
@@ -1763,21 +1443,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertChar"/> method.</remarks>
         public bool TryGetChar(string columnName, out char result, bool ignoreFormatException = false)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
-            if (value.TryConvertChar(out result)) return true;
-
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(char), columnName);
-
-            result = default;
-            return false;
-        }
+            => TryGetChar(GetExistingOrdinal(columnName), out result, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as Guid.
@@ -1793,21 +1459,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertGuid"/> method.</remarks>
         public bool TryGetGuid(string columnName, out Guid result, bool ignoreFormatException = false)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
-            if (value.TryConvertGuid(out result)) return true;
-
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(Guid), columnName);
-
-            result = default;
-            return false;
-        }
+            => TryGetGuid(GetExistingOrdinal(columnName), out result, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as Int16.
@@ -1823,21 +1475,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertInt16"/> method.</remarks>
         public bool TryGetInt16(string columnName, out short result, bool ignoreFormatException = false)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
-            if (value.TryConvertInt16(out result)) return true;
-
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(short), columnName);
-
-            result = default;
-            return false;
-        }
+            => TryGetInt16(GetExistingOrdinal(columnName), out result, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as Int32.
@@ -1853,21 +1491,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertInt32"/> method.</remarks>
         public bool TryGetInt32(string columnName, out int result, bool ignoreFormatException = false)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
-            if (value.TryConvertInt32(out result)) return true;
-
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(int), columnName);
-
-            result = default;
-            return false;
-        }
+            => TryGetInt32(GetExistingOrdinal(columnName), out result, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as Int64.
@@ -1883,21 +1507,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertInt64"/> method.</remarks>
         public bool TryGetInt64(string columnName, out Int64 result, bool ignoreFormatException = false)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
-            if (value.TryConvertInt64(out result)) return true;
-
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(long), columnName);
-
-            result = default;
-            return false;
-        }
+            => TryGetInt64(GetExistingOrdinal(columnName), out result, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as float.
@@ -1913,21 +1523,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertFloat"/> method.</remarks>
         public bool TryGetFloat(string columnName, out float result, bool ignoreFormatException = false)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
-            if (value.TryConvertFloat(out result)) return true;
-
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(float), columnName);
-
-            result = default;
-            return false;
-        }
+            => TryGetFloat(GetExistingOrdinal(columnName), out result, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as double.
@@ -1943,21 +1539,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertDouble"/> method.</remarks>
         public bool TryGetDouble(string columnName, out double result, bool ignoreFormatException = false)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
-            if (value.TryConvertDouble(out result)) return true;
-
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(double), columnName);
-
-            result = default;
-            return false;
-        }
+            => TryGetDouble(GetExistingOrdinal(columnName), out result, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as decimal.
@@ -1973,21 +1555,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertDecimal"/> method.</remarks>
         public bool TryGetDecimal(string columnName, out decimal result, bool ignoreFormatException = false)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
-            if (value.TryConvertDecimal(out result)) return true;
-
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(decimal), columnName);
-
-            result = default;
-            return false;
-        }
+            => TryGetDecimal(GetExistingOrdinal(columnName), out result, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as DateTime.
@@ -2005,22 +1573,7 @@ namespace A5Soft.DAL.Core
         /// Uses either default formats or formats specified by
         /// <see cref="LightDataTable.DateTimeFormats">the table</see> or the reader.</remarks>
         public bool TryGetDateTime(string columnName, out DateTime result, bool ignoreFormatException = false)
-        {
-            var value = GetValueForCast(columnName, false);
-
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
-            if (TryReadDateTime(value, out result)) return true;
-            
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(DateTime), columnName);
-
-            result = default;
-            return false;
-        }
+            => TryGetDateTime(GetExistingOrdinal(columnName), out result, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as byte[].
@@ -2036,21 +1589,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertByteArray"/> method.</remarks>
         public bool TryGetByteArray(string columnName, out byte[] result, bool ignoreFormatException = false)
-        {
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = null;
-                return false;
-            }
-
-            if (value.TryConvertByteArray(out result)) return true;
-
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(byte[]), columnName);
-
-            result = null;
-            return false;
-        }
+            => TryGetByteArray(GetExistingOrdinal(columnName), out result, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as an enum value of type T.
@@ -2067,25 +1606,8 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <exception cref="ArgumentException">Type T is not an enumeration.</exception>
         /// <remarks>Uses <see cref="TypeConverters.TypeConverters.TryConvertByte"/> method.</remarks>
-        public bool TryGetEnum<T>(string columnName, out T result, bool ignoreFormatException = false) where T : struct 
-        {
-            if (!typeof(T).IsEnum) throw new ArgumentException(
-                $"Type {typeof(T).FullName} is not an enumeration.");
-
-            var value = GetValueForCast(columnName, false);
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
-            if (value.TryConvertEnum(out result)) return true;
-
-            if (!ignoreFormatException) throw new ConversionException(value, typeof(T), columnName);
-
-            result = default;
-            return false;
-        }
+        public bool TryGetEnum<T>(string columnName, out T result, bool ignoreFormatException = false) where T : struct
+            => TryGetEnum(GetExistingOrdinal(columnName), out result, ignoreFormatException);
 
         #endregion
 
@@ -2375,10 +1897,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetBoolean"/> method.</remarks>
         public bool GetBooleanOrDefault(string columnName, bool defaultValue, bool ignoreFormatException = false)
-        {
-            if (TryGetBoolean(columnName, out bool value, ignoreFormatException)) return value;
-            return defaultValue;
-        }
+            => GetBooleanOrDefault(GetExistingOrdinal(columnName), defaultValue, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as byte.
@@ -2392,10 +1911,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetByte"/> method.</remarks>
         public byte GetByteOrDefault(string columnName, byte defaultValue, bool ignoreFormatException = false)
-        {
-            if (TryGetByte(columnName, out byte value, ignoreFormatException)) return value;
-            return defaultValue;
-        }
+            => GetByteOrDefault(GetExistingOrdinal(columnName), defaultValue, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as sbyte.
@@ -2409,10 +1925,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetSByte"/> method.</remarks>
         public sbyte GetSByteOrDefault(string columnName, sbyte defaultValue, bool ignoreFormatException = false)
-        {
-            if (TryGetSByte(columnName, out sbyte value, ignoreFormatException)) return value;
-            return defaultValue;
-        }
+            => GetSByteOrDefault(GetExistingOrdinal(columnName), defaultValue, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as char.
@@ -2426,10 +1939,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetChar"/> method.</remarks>
         public char GetCharOrDefault(string columnName, char defaultValue, bool ignoreFormatException = false)
-        {
-            if (TryGetChar(columnName, out char value, ignoreFormatException)) return value;
-            return defaultValue;
-        }
+            => GetCharOrDefault(GetExistingOrdinal(columnName), defaultValue, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as Guid.
@@ -2443,10 +1953,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetGuid"/> method.</remarks>
         public Guid GetGuidOrDefault(string columnName, Guid defaultValue, bool ignoreFormatException = false)
-        {
-            if (TryGetGuid(columnName, out Guid value, ignoreFormatException)) return value;
-            return defaultValue;
-        }
+            => GetGuidOrDefault(GetExistingOrdinal(columnName), defaultValue, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as Int16.
@@ -2460,10 +1967,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetInt16"/> method.</remarks>
         public short GetInt16OrDefault(string columnName, short defaultValue, bool ignoreFormatException = false)
-        {
-            if (TryGetInt16(columnName, out short value, ignoreFormatException)) return value;
-            return defaultValue;
-        }
+            => GetInt16OrDefault(GetExistingOrdinal(columnName), defaultValue, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as Int32.
@@ -2477,10 +1981,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetInt32"/> method.</remarks>
         public int GetInt32OrDefault(string columnName, int defaultValue, bool ignoreFormatException = false)
-        {
-            if (TryGetInt32(columnName, out int value, ignoreFormatException)) return value;
-            return defaultValue;
-        }
+            => GetInt32OrDefault(GetExistingOrdinal(columnName), defaultValue, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as Int64.
@@ -2494,10 +1995,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetInt64"/> method.</remarks>
         public Int64 GetInt64OrDefault(string columnName, Int64 defaultValue, bool ignoreFormatException = false)
-        {
-            if (TryGetInt64(columnName, out long value, ignoreFormatException)) return value;
-            return defaultValue;
-        }
+            => GetInt64OrDefault(GetExistingOrdinal(columnName), defaultValue, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as float.
@@ -2511,10 +2009,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetFloat"/> method.</remarks>
         public float GetFloatOrDefault(string columnName, float defaultValue, bool ignoreFormatException = false)
-        {
-            if (TryGetFloat(columnName, out float value, ignoreFormatException)) return value;
-            return defaultValue;
-        }
+            => GetFloatOrDefault(GetExistingOrdinal(columnName), defaultValue, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as double.
@@ -2528,10 +2023,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetDouble"/> method.</remarks>
         public double GetDoubleOrDefault(string columnName, double defaultValue, bool ignoreFormatException = false)
-        {
-            if (TryGetDouble(columnName, out double value, ignoreFormatException)) return value;
-            return defaultValue;
-        }
+            => GetDoubleOrDefault(GetExistingOrdinal(columnName), defaultValue, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as string.
@@ -2542,10 +2034,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:GetString">TryGetString</see> method.</remarks>
         public string GetStringOrDefault(string columnName, string defaultValue)
-        {
-            var result = GetString(columnName);
-            return result.IsNullOrWhiteSpace() ? defaultValue : result;
-        }
+            => GetStringOrDefault(GetExistingOrdinal(columnName), defaultValue);
 
         /// <summary>
         /// Gets the data stored in the column specified as string.
@@ -2555,10 +2044,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:GetString">TryGetString</see> method.</remarks>
         public string GetStringOrDefault(string columnName)
-        {
-            var result = GetString(columnName);
-            return result ?? string.Empty;
-        }
+            => GetStringOrDefault(GetExistingOrdinal(columnName));
 
         /// <summary>
         /// Gets the data stored in the column specified as decimal.
@@ -2572,10 +2058,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetDecimal"/> method.</remarks>
         public decimal GetDecimalOrDefault(string columnName, decimal defaultValue, bool ignoreFormatException = false)
-        {
-            if (TryGetDecimal(columnName, out decimal value, ignoreFormatException)) return value;
-            return defaultValue;
-        }
+            => GetDecimalOrDefault(GetExistingOrdinal(columnName), defaultValue, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as DateTime.
@@ -2591,10 +2074,7 @@ namespace A5Soft.DAL.Core
         /// Uses either default formats or formats specified by
         /// <see cref="LightDataTable.DateTimeFormats">the table</see> or the reader.</remarks>
         public DateTime GetDateTimeOrDefault(string columnName, DateTime defaultValue, bool ignoreFormatException = false)
-        {
-            if (TryGetDateTime(columnName, out DateTime value, ignoreFormatException)) return value;
-            return defaultValue;
-        }
+            => GetDateTimeOrDefault(GetExistingOrdinal(columnName), defaultValue, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as byte[].
@@ -2608,10 +2088,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetByteArray"/> method.</remarks>
         public byte[] GetByteArrayOrDefault(string columnName, byte[] defaultValue, bool ignoreFormatException = false)
-        {
-            if (TryGetByteArray(columnName, out byte[] value, ignoreFormatException)) return value;
-            return defaultValue;
-        }
+            => GetByteArrayOrDefault(GetExistingOrdinal(columnName), defaultValue, ignoreFormatException);
 
         /// <summary>
         /// Gets the data stored in the column specified as an enum value of type T.
@@ -2626,10 +2103,7 @@ namespace A5Soft.DAL.Core
         /// <exception cref="IndexOutOfRangeException">The column index is out of range.</exception>
         /// <remarks>Uses <see cref="o:TryGetEnum"/> method.</remarks>
         public T GetEnumOrDefault<T>(string columnName, T defaultValue, bool ignoreFormatException = false) where T : struct
-        {
-            if (TryGetEnum(columnName, out T value, ignoreFormatException)) return value;
-            return defaultValue;
-        }
+            => GetEnumOrDefault(GetExistingOrdinal(columnName), defaultValue, ignoreFormatException);
 
         #endregion
 
@@ -2648,17 +2122,6 @@ namespace A5Soft.DAL.Core
 
             if (throwOnNull && result.IsNullOrDbNull()) throw new ConversionException(
                 $"Failed to cast type on null value for field {GetName(i)} (index = {i})");
-
-            return result;
-        }
-
-        private object GetValueForCast(string columnName, bool throwOnNull)
-        {
-            var i = GetExistingOrdinal(columnName);
-            var result = GetColumnValue(i);
-
-            if (throwOnNull && result.IsNullOrDbNull()) throw new ConversionException(
-                $"Failed to cast type on null value for field {columnName} (index = {i})");
 
             return result;
         }

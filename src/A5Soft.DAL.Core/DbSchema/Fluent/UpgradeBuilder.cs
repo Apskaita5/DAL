@@ -44,6 +44,7 @@ namespace A5Soft.DAL.Core.DbSchema.Fluent
                 CheckNewTable(schema, table.Name);
                 statements.AddRange(manager.GetCreateTableStatements(table));
                 schema.Tables.Add(table);
+                foreach (var field in table.Fields) CheckNewIndex(schema, field);
             });
         }
 
@@ -97,6 +98,7 @@ namespace A5Soft.DAL.Core.DbSchema.Fluent
                 CheckNewField(table, newField.Name);
                 statements.AddRange(manager.GetAddFieldStatements(table, newField));
                 table.Fields.Add(newField);
+                CheckNewIndex(schema, newField);
             });
         }
 
@@ -229,6 +231,7 @@ namespace A5Soft.DAL.Core.DbSchema.Fluent
             return Add((manager, schema, statements) => statements.Add(manager.GetSqlStatement(token)));
         }
 
+        #region Private helpers
 
         /// <summary>
         /// Gets the statements of all the changes.
@@ -259,6 +262,7 @@ namespace A5Soft.DAL.Core.DbSchema.Fluent
                 CheckErrors(newField.GetDataErrorsString());
                 statements.AddRange(manager.GetAddIndexStatements(table, newField));
                 table.Fields[table.Fields.IndexOf(field)] = newField;
+                CheckNewIndex(schema, newField);
             });
         }
 
@@ -297,6 +301,15 @@ namespace A5Soft.DAL.Core.DbSchema.Fluent
                 $"Field {table.Name}.{fieldName} already exists.");
         }
 
+        private static void CheckNewIndex(Schema schema, FieldSchema newField)
+        {
+            if (newField.IndexType == IndexType.None || newField.IndexType == IndexType.Primary) return;
+
+            if (schema.Tables.SelectMany(t => t.Fields).Any(f => f != newField && f.IndexType != IndexType.None
+                && f.IndexType != IndexType.Primary && f.IndexName.EqualsByConvention(newField.IndexName)))
+                throw new InvalidOperationException($"Index {newField.IndexName} already exists, set another name.");
+        }
+
         private static void CheckNotReferenced(IEnumerable<TableSchema> tables, string refTable, string refField = null)
         {
             var reference = GetReferences(tables, refTable, refField).FirstOrDefault();
@@ -317,5 +330,7 @@ namespace A5Soft.DAL.Core.DbSchema.Fluent
         {
             if (!errors.IsNullOrWhiteSpace()) throw new InvalidOperationException(errors);
         }
+
+        #endregion
     }
 }

@@ -5,7 +5,6 @@ namespace A5Soft.DAL.Core.MicroOrm
 {
     public static class Extensions
     {
-
         /// <summary>
         /// Gets a formated name of database object (field, table, index) using formatting
         /// policy defined by an SqlAgent.
@@ -15,7 +14,8 @@ namespace A5Soft.DAL.Core.MicroOrm
         public static string ToConventional(this string unformatedName, ISqlAgent sqlAgent)
         {
             if (null == sqlAgent) throw new ArgumentNullException(nameof(sqlAgent));
-            if (unformatedName.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(unformatedName));
+            if (unformatedName.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(unformatedName),
+                "A table, a field or an index does not have a name.");
             if (sqlAgent.AllSchemaNamesLowerCased) return unformatedName.Trim().ToLowerInvariant();
             return unformatedName.Trim();
         }
@@ -68,6 +68,5 @@ namespace A5Soft.DAL.Core.MicroOrm
                 || (scopeIsFlag && ((updateScope.Value & fieldScope.Value) != 0))
                 || (!scopeIsFlag && updateScope.Value == fieldScope.Value);
         }
-
     }
 }

@@ -105,17 +105,10 @@ namespace A5Soft.DAL.Core.TypeConverters
                 return true;
             }
 
-            if (value.TryConvertInt64Internal(out long longResult) 
+            if (value.TryConvertInt64Internal(out long longResult)
                 && longResult <= byte.MaxValue && longResult >= byte.MinValue)
             {
                 result = (byte)longResult;
-                return true;
-            }
-
-            if (value.TryConvertUInt64Internal(out ulong ulongResult)
-                && ulongResult <= byte.MaxValue)
-            {
-                result = (byte)ulongResult;
                 return true;
             }
 
@@ -158,13 +151,6 @@ namespace A5Soft.DAL.Core.TypeConverters
                 && longResult <= sbyte.MaxValue && longResult >= sbyte.MinValue)
             {
                 result = (sbyte)longResult;
-                return true;
-            }
-
-            if (value.TryConvertUInt64Internal(out ulong ulongResult)
-                && ulongResult <= (int)sbyte.MaxValue)
-            {
-                result = (sbyte)ulongResult;
                 return true;
             }
 
@@ -285,13 +271,6 @@ namespace A5Soft.DAL.Core.TypeConverters
                 return true;
             }
 
-            if (value.TryConvertUInt64Internal(out ulong ulongResult)
-                && ulongResult <= (int)short.MaxValue)
-            {
-                result = (short)ulongResult;
-                return true;
-            }
-
             if (TryReadString(value, out string strValue) && !strValue.IsNullOrWhiteSpace() &&
                 short.TryParse(strValue, NumberStyles.Float, CultureInfo.InvariantCulture, out short shortResult))
             {
@@ -331,13 +310,6 @@ namespace A5Soft.DAL.Core.TypeConverters
                 && longResult <= ushort.MaxValue && longResult >= ushort.MinValue)
             {
                 result = (ushort)longResult;
-                return true;
-            }
-
-            if (value.TryConvertUInt64Internal(out ulong ulongResult)
-                && ulongResult <= (int)ushort.MaxValue)
-            {
-                result = (ushort)ulongResult;
                 return true;
             }
 
@@ -383,13 +355,6 @@ namespace A5Soft.DAL.Core.TypeConverters
                 return true;
             }
 
-            if (value.TryConvertUInt64Internal(out ulong ulongResult)
-                && ulongResult <= int.MaxValue)
-            {
-                result = (int)ulongResult;
-                return true;
-            }
-
             if (TryReadString(value, out string strValue) && !strValue.IsNullOrWhiteSpace() &&
                 int.TryParse(strValue, NumberStyles.Float, CultureInfo.InvariantCulture, out int intResult))
             {
@@ -432,13 +397,6 @@ namespace A5Soft.DAL.Core.TypeConverters
                 return true;
             }
 
-            if (value.TryConvertUInt64Internal(out ulong ulongResult)
-                && ulongResult <= uint.MaxValue)
-            {
-                result = (uint)ulongResult;
-                return true;
-            }
-
             if (TryReadString(value, out string strValue) && !strValue.IsNullOrWhiteSpace() &&
                 uint.TryParse(strValue, NumberStyles.Float, CultureInfo.InvariantCulture, out uint uintResult))
             {
@@ -477,13 +435,6 @@ namespace A5Soft.DAL.Core.TypeConverters
             if (value.TryConvertInt64Internal(out long longResult))
             {
                 result = longResult;
-                return true;
-            }
-
-            if (value.TryConvertUInt64Internal(out ulong ulongResult)
-                && ulongResult <= long.MaxValue)
-            {
-                result = (long)ulongResult;
                 return true;
             }
 
@@ -709,15 +660,16 @@ namespace A5Soft.DAL.Core.TypeConverters
                 return true;
             }
 
-            if (value is float floatVal && floatVal <= decimal.ToSingle(decimal.MaxValue) 
-                && floatVal >= decimal.ToSingle(decimal.MinValue))
+            // not <=, because MaxValue is rounded up when it is converted to float or double
+            if (value is float floatVal && floatVal < decimal.ToSingle(decimal.MaxValue)
+                && floatVal > decimal.ToSingle(decimal.MinValue))
             {
                 result = Convert.ToDecimal(floatVal);
                 return true;
             }
 
-            if (value is double doubleVal && doubleVal <= decimal.ToDouble(decimal.MaxValue)
-                && doubleVal >= decimal.ToDouble(decimal.MinValue))
+            if (value is double doubleVal && doubleVal < decimal.ToDouble(decimal.MaxValue)
+                && doubleVal > decimal.ToDouble(decimal.MinValue))
             {
                 result = Convert.ToDecimal(doubleVal);
                 return true;
@@ -747,35 +699,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// if the underlying value type is byte[], tries to convert to string using UTF8 encoding
         /// and parse as DateTime.</remarks>
         public static bool TryConvertDateTime(this object value, out DateTime result)
-        {
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
-            if (value is DateTime dateVal)
-            {
-                result = dateVal;
-                return true;
-            }
-
-            if (value is long ticksVal && ticksVal >= DateTime.MinValue.Ticks && ticksVal <= DateTime.MaxValue.Ticks)
-            {
-                result = new DateTime(ticksVal);
-                return true;
-            }
-
-            if (TryReadString(value, out string strValue) && !strValue.IsNullOrWhiteSpace()
-                && TryParseDateTime(strValue, _defaultDateTimeFormats, out DateTime dateValue))
-            {
-                result = dateValue;
-                return true;
-            }
-
-            result = default;
-            return false;
-        }
+            => value.TryConvertDateTimeInternal(_defaultDateTimeFormats, out result);
 
         /// <summary>
         /// Tries to convert (coerce) object value to DateTime.
@@ -794,33 +718,7 @@ namespace A5Soft.DAL.Core.TypeConverters
             if (formats.Any(f => f.IsNullOrWhiteSpace())) throw new ArgumentException(
                 "Empty format strings are not valid.", nameof(formats));
 
-            if (value.IsNullOrDbNull())
-            {
-                result = default;
-                return false;
-            }
-
-            if (value is DateTime dateVal)
-            {
-                result = dateVal;
-                return true;
-            }
-
-            if (value is long ticksVal && ticksVal >= DateTime.MinValue.Ticks && ticksVal <= DateTime.MaxValue.Ticks)
-            {
-                result = new DateTime(ticksVal);
-                return true;
-            }
-
-            if (TryReadString(value, out string strValue) && !strValue.IsNullOrWhiteSpace()
-                && TryParseDateTime(strValue, formats, out DateTime dateValue))
-            {
-                result = dateValue;
-                return true;
-            }
-
-            result = default;
-            return false;
+            return value.TryConvertDateTimeInternal(formats, out result);
         }
 
         /// <summary>
@@ -832,6 +730,12 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// see <see cref="SqlParam.GetValue"/>. TimeSpan is returned as is, e.g. a TIME column of MySql.</remarks>
         public static bool TryConvertTimeSpan(this object value, out TimeSpan result)
         {
+            if (value.IsNullOrDbNull())
+            {
+                result = default;
+                return false;
+            }
+
             if (value is TimeSpan timeVal)
             {
                 result = timeVal;
@@ -1176,7 +1080,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static bool GetBoolean(this object value)
         {
-            return value.GetBooleanNullable() ?? throw new ArgumentNullException();
+            return value.GetBooleanNullable() ?? throw new ArgumentNullException(nameof(value));
         }
 
         /// <summary>
@@ -1189,7 +1093,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static byte GetByte(this object value)
         {
-            return value.GetByteNullable() ?? throw new ArgumentNullException();
+            return value.GetByteNullable() ?? throw new ArgumentNullException(nameof(value));
         }
 
         /// <summary>
@@ -1202,7 +1106,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static sbyte GetSByte(this object value)
         {
-            return value.GetSByteNullable() ?? throw new ArgumentNullException();
+            return value.GetSByteNullable() ?? throw new ArgumentNullException(nameof(value));
         }
 
         /// <summary>
@@ -1215,7 +1119,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static char GetChar(this object value)
         {
-            return value.GetCharNullable() ?? throw new ArgumentNullException();
+            return value.GetCharNullable() ?? throw new ArgumentNullException(nameof(value));
         }
 
         /// <summary>
@@ -1228,7 +1132,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static Guid GetGuid(this object value)
         {
-            return value.GetGuidNullable() ?? throw new ArgumentNullException();
+            return value.GetGuidNullable() ?? throw new ArgumentNullException(nameof(value));
         }
 
         /// <summary>
@@ -1241,7 +1145,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static short GetInt16(this object value)
         {
-            return value.GetInt16Nullable() ?? throw new ArgumentNullException();
+            return value.GetInt16Nullable() ?? throw new ArgumentNullException(nameof(value));
         }
 
         /// <summary>
@@ -1254,7 +1158,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static int GetInt32(this object value)
         {
-            return value.GetInt32Nullable() ?? throw new ArgumentNullException();
+            return value.GetInt32Nullable() ?? throw new ArgumentNullException(nameof(value));
         }
 
         /// <summary>
@@ -1267,7 +1171,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static long GetInt64(this object value)
         {
-            return value.GetInt64Nullable() ?? throw new ArgumentNullException();
+            return value.GetInt64Nullable() ?? throw new ArgumentNullException(nameof(value));
         }
 
         /// <summary>
@@ -1280,7 +1184,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static float GetFloat(this object value)
         {
-            return value.GetFloatNullable() ?? throw new ArgumentNullException();
+            return value.GetFloatNullable() ?? throw new ArgumentNullException(nameof(value));
         }
 
         /// <summary>
@@ -1293,7 +1197,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static double GetDouble(this object value)
         {
-            return value.GetDoubleNullable() ?? throw new ArgumentNullException();
+            return value.GetDoubleNullable() ?? throw new ArgumentNullException(nameof(value));
         }
 
         /// <summary>
@@ -1328,7 +1232,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static decimal GetDecimal(this object value)
         {
-            return value.GetDecimalNullable() ?? throw new ArgumentNullException();
+            return value.GetDecimalNullable() ?? throw new ArgumentNullException(nameof(value));
         }
 
         /// <summary>
@@ -1342,7 +1246,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static DateTime GetDateTime(this object value)
         {
-            return value.GetDateTimeNullable() ?? throw new ArgumentNullException();
+            return value.GetDateTimeNullable() ?? throw new ArgumentNullException(nameof(value));
         }
 
         /// <summary>
@@ -1356,7 +1260,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static DateTime GetDateTime(this object value, string[] formats)
         {
-            return value.GetDateTimeNullable(formats) ?? throw new ArgumentNullException();
+            return value.GetDateTimeNullable(formats) ?? throw new ArgumentNullException(nameof(value));
         }
 
         /// <summary>
@@ -1369,7 +1273,7 @@ namespace A5Soft.DAL.Core.TypeConverters
         /// <exception cref="FormatException">The object value is not in an appropriate format.</exception>
         public static DateTimeOffset GetDateTimeOffset(this object value)
         {
-            return value.GetDateTimeOffsetNullable() ?? throw new ArgumentNullException();
+            return value.GetDateTimeOffsetNullable() ?? throw new ArgumentNullException(nameof(value));
         }
 
         /// <summary>
@@ -1400,7 +1304,7 @@ namespace A5Soft.DAL.Core.TypeConverters
             if (!typeof(T).IsEnum)
                 throw new ArgumentException($"Type {typeof(T).FullName} is not an enumeration.");
 
-            return value.GetEnumNullable<T>() ?? throw new ArgumentNullException();
+            return value.GetEnumNullable<T>() ?? throw new ArgumentNullException(nameof(value));
         }
 
         #endregion
@@ -1502,11 +1406,42 @@ namespace A5Soft.DAL.Core.TypeConverters
 
             if (value.TryConvertInt64Internal(out long longResult) && longResult >= 0)
             {
-                result = (ulong) longResult;
+                result = (ulong)longResult;
                 return true;
             }
 
             result = 0;
+            return false;
+        }
+
+        private static bool TryConvertDateTimeInternal(this object value, string[] formats, out DateTime result)
+        {
+            if (value.IsNullOrDbNull())
+            {
+                result = default;
+                return false;
+            }
+
+            if (value is DateTime dateVal)
+            {
+                result = dateVal;
+                return true;
+            }
+
+            if (value is long ticksVal && ticksVal >= DateTime.MinValue.Ticks && ticksVal <= DateTime.MaxValue.Ticks)
+            {
+                result = new DateTime(ticksVal);
+                return true;
+            }
+
+            if (TryReadString(value, out string strValue) && !strValue.IsNullOrWhiteSpace()
+                && TryParseDateTime(strValue, formats, out DateTime dateValue))
+            {
+                result = dateValue;
+                return true;
+            }
+
+            result = default;
             return false;
         }
 

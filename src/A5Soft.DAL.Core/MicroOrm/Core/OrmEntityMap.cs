@@ -16,7 +16,6 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
     /// <remarks>Only meant for use by <see cref="SqlAgentBase"/> implementations.</remarks>
     public sealed class OrmEntityMap<T> where T : class
     {
-
         private readonly string[] _paramNameCandidates = new string[]
             { "AA", "AB", "AC", "AD", "CD", "currentKey", "currentId" };
 
@@ -93,6 +92,21 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             _initFields = _fields.Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Init)).ToArray();
             _readLookupFields = _lookupFields.Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Read)).ToArray();
             _initLookupFields = _lookupFields.Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Init)).ToArray();
+
+            // e.g. a copied map with the nameof of another property would silently load the value of the other column
+            var copied = _readFields.Select(f => (f.Alias, f.DbFieldName))
+                .Concat(_readLookupFields.Select(f => (f.Alias, f.DbFieldName)))
+                .Append((Alias: _identity.PrimaryKeyPropName, DbFieldName: _identity.PrimaryKeyFieldName))
+                .Where(f => !f.DbFieldName.IsNullOrWhiteSpace())
+                .GroupBy(f => f.Alias, f => f.DbFieldName, StringComparer.OrdinalIgnoreCase)
+                .FirstOrDefault(g => g.Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1);
+            if (null != copied) throw new InvalidOperationException($"{typeof(T).FullName}: the columns"
+                + $" {string.Join(", ", copied)} are mapped by the same property name {copied.Key}.");
+
+            // (0 & scope) is always 0
+            if (_identity.ScopeIsFlag && (_fields.Any(f => f.UpdateScope == 0) || _lookupFields.Any(f => f.UpdateScope == 0)))
+                throw new InvalidOperationException($"{typeof(T).FullName}: a field with the update scope 0 would never be"
+                    + " updated, because the scopes are flags. Use 1, 2, 4 etc.");
 
             _insertedAt = _fields.FirstOrDefault(f => f.GetType() == typeof(FieldMapInsertedAt<T>)) as FieldMapInsertedAt<T>;
             _insertedBy = _fields.FirstOrDefault(f => f.GetType() == typeof(FieldMapInsertedBy<T>)) as FieldMapInsertedBy<T>;
@@ -481,6 +495,22 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             result.Add(_identity.GetPrimaryKeyParamForUpdateWhere(instance, PrimaryKeyUpdateWhereParamName));
 
             return result.ToArray();
+        }
+
+        /// <summary>
+        /// Gets a parameter for a primary key value that is passed to the ORM service. A value of a wrong type is
+        /// an exception, because the database would simply not find the object, e.g. by a text instead of a Guid.
+        /// </summary>
+        /// <param name="primaryKey">a primary key value</param>
+        internal SqlParam GetPrimaryKeyParam(object primaryKey)
+        {
+            if (primaryKey.IsNullOrDbNull()) throw new ArgumentNullException(nameof(primaryKey));
+
+            if ((_identity is IdentityMapParentGuid<T> || _identity is IdentityMapChildGuid<T>) && !(primaryKey is Guid))
+                throw new ArgumentException($"The primary key of {typeof(T).FullName} is a Guid,"
+                    + $" not {primaryKey.GetType().Name}.", nameof(primaryKey));
+
+            return SqlParam.Create(PrimaryKeyFieldName, primaryKey);
         }
 
         /// <summary>

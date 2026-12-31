@@ -219,7 +219,7 @@ namespace A5Soft.DAL.Core
             if ((index + 1) > _list.Count)
                 throw new ArgumentException("The collection does not have a row at the specified index.");
 
-            this.Remove(_list[index]);
+            _list.RemoveAt(index);
         }
 
 
@@ -227,6 +227,5 @@ namespace A5Soft.DAL.Core
         {
             return _list.Select(r => r.GetLightDataRowProxy()).ToList();
         }
-
     }
 }

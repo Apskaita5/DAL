@@ -46,7 +46,8 @@ namespace A5Soft.DAL.Core.DbSchema.Fluent
                     result.Tables.AddRange(container
                         .GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
                         .Where(f => typeof(TableBuilder).IsAssignableFrom(f.FieldType))
-                        .Select(f => ((TableBuilder)f.GetValue(null)).Table));
+                        .Select(f => ((TableBuilder)f.GetValue(null) ?? throw new InvalidOperationException(
+                            $"{container.FullName}.{f.Name} is null. A table is described by a static initializer.")).Table));
                 }
                 catch (TypeInitializationException ex)
                 {

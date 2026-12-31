@@ -1,13 +1,12 @@
-﻿using System;
+﻿using A5Soft.DAL.Core;
+using A5Soft.DAL.Core.DbSchema;
+using A5Soft.DAL.Core.MicroOrm;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using A5Soft.DAL.Core;
-using A5Soft.DAL.Core.DbSchema;
-using A5Soft.DAL.Core.MicroOrm;
-using MySqlConnector;
 
 namespace A5Soft.DAL.MySql
 {
@@ -56,7 +55,6 @@ namespace A5Soft.DAL.MySql
         /// </summary>
         public override string SqlImplementationId => MySqlAgent.ImplementationId;
 
-
         #region Create And Drop Database
 
         /// <summary>
@@ -83,11 +81,17 @@ namespace A5Soft.DAL.MySql
             if (null == schema) throw new ArgumentNullException(nameof(schema));
             CheckNoTransaction("create a database");
 
+            // first, so that a mistake in the schema is found before the database is created
+            var createTables = schema.GetTablesInCreateOrder()
+                .SelectMany(GetCreateTableStatements)
+                .ToArray();
+
             await ((MySqlAgent)Agent).GetServerAgent().ExecuteCommandRawAsync(
                 $"CREATE DATABASE `{Agent.CurrentDatabase.Trim()}` CHARACTER SET {Charset};", null)
                 .ConfigureAwait(false);
 
-            if (schema.Tables.Count > 0) await CreateTablesAsync(schema).ConfigureAwait(false);
+            if (createTables.Length > 0) await Agent.ExecuteCommandBatchAsync(createTables)
+                    .ConfigureAwait(false);
         }
 
         /// <inheritdoc />
@@ -324,7 +328,7 @@ namespace A5Soft.DAL.MySql
                 case "timestamp": return DbDataType.TimeStamp;
                 case "varchar": return DbDataType.VarChar;
                 default:
-                    throw new NotImplementedException(
+                    throw new NotSupportedException(
                $"MySql database data type {nativeType} of the field {fieldName} is unknown.");
             }
         }
@@ -597,7 +601,7 @@ namespace A5Soft.DAL.MySql
                     var values = field.EnumValues.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
                         .Select(v => $"'{v.Trim().Replace("\\", "\\\\").Replace("'", "''")}'");
                     return $"ENUM({string.Join(", ", values)})";
-                default: throw new NotImplementedException($"Data type {field.DataType} is not implemented.");
+                default: throw new NotSupportedException($"Data type {field.DataType} is not implemented.");
             }
         }
 
@@ -616,6 +620,11 @@ namespace A5Soft.DAL.MySql
         private List<string> GetIndexDefinitions(FieldSchema field)
         {
             var result = new List<string>();
+
+            if (field.IndexType != IndexType.None && field.IndexType != IndexType.Primary
+                && field.IndexName.Length > FieldSchema.MaxIndexNameLength) throw new InvalidOperationException(
+                $"Index name {field.IndexName} has {field.IndexName.Length} characters, but only"
+                + $" {FieldSchema.MaxIndexNameLength} are allowed. Set a shorter name.");
 
             if (field.IndexType == IndexType.Unique)
                 result.Add($"UNIQUE INDEX {Quote(field.IndexName)} ({Quote(field.Name)})");
@@ -638,7 +647,7 @@ namespace A5Soft.DAL.MySql
                 case ForeignKeyActionType.Restrict: return "RESTRICT";
                 case ForeignKeyActionType.Cascade: return "CASCADE";
                 case ForeignKeyActionType.SetNull: return "SET NULL";
-                default: throw new NotImplementedException($"Foreign key action {action} is not implemented.");
+                default: throw new NotSupportedException($"Foreign key action {action} is not implemented.");
             }
         }
 

@@ -17,7 +17,7 @@ namespace A5Soft.DAL.Core.DbSchema
         private List<TableSchema> _tables = new List<TableSchema>();
 
         #endregion
-        
+
         #region Properties
 
         /// <summary>
@@ -52,7 +52,7 @@ namespace A5Soft.DAL.Core.DbSchema
         }
 
         #endregion
-        
+
         #region Constructors
 
         /// <summary>
@@ -73,8 +73,8 @@ namespace A5Soft.DAL.Core.DbSchema
             if (!schemas.Any()) throw new ArgumentException("No schemas to aggregate.", nameof(schemas));
 
             var baseCount = schemas.Count(s => s.ExtensionGuid.IsNullOrWhiteSpace());
-            if (baseCount < 1) throw new Exception("No base schema found.");
-            if (baseCount > 1) throw new Exception("Multiple base schemas found.");
+            if (baseCount < 1) throw new InvalidOperationException("No base schema found.");
+            if (baseCount > 1) throw new InvalidOperationException("Multiple base schemas found.");
 
             var baseSchema = schemas.First(s => s.ExtensionGuid.IsNullOrWhiteSpace());
             // just in case
@@ -88,7 +88,7 @@ namespace A5Soft.DAL.Core.DbSchema
             foreach (var schema in schemas.Where(s => !s.ExtensionGuid.IsNullOrWhiteSpace()))
             {
                 if (!Guid.TryParse(schema._extensionGuid, out var currentGuid))
-                    throw new Exception($"Invalid Guid for schema: {schema._description}.");
+                    throw new InvalidOperationException($"Invalid Guid for schema: {schema._description}.");
 
                 // tables of the extensions that are not enabled could clash with the others
                 if (null != forExtensions && !forExtensions.Contains(currentGuid)) continue;
@@ -101,7 +101,7 @@ namespace A5Soft.DAL.Core.DbSchema
                         .Select(t => string.Format("Table {0} for extension {1} clashes with a table for {2}.",
                         t.Name, schema._extensionGuid, t.ExtensionGuid.HasValue ? "extension"
                             + " " + t.ExtensionGuid.Value.ToString() : "base schema"));
-                    throw new Exception(string.Join(Environment.NewLine, clashingNames.ToArray()));
+                    throw new InvalidOperationException(string.Join(Environment.NewLine, clashingNames.ToArray()));
                 }
 
                 // just in case
@@ -128,6 +128,9 @@ namespace A5Soft.DAL.Core.DbSchema
                 AddError(result, nameof(Tables), "Database has no tables.");
             if (!_extensionGuid.IsNullOrWhiteSpace() && !Guid.TryParse(_extensionGuid, out _))
                 AddError(result, nameof(ExtensionGuid), $"Guid string {_extensionGuid} is invalid.");
+            var duplicates = GetDuplicateIndexNames();
+            if (duplicates.Count > 0) AddError(result, nameof(Tables),
+                $"Index names are not unique within the database: {string.Join(", ", duplicates)}.");
 
             return result;
         }
@@ -178,17 +181,24 @@ namespace A5Soft.DAL.Core.DbSchema
         /// </summary>
         public bool AllIndexesUnique()
         {
-            var indexes = new List<string>();
-            foreach (var table in _tables)
-            {
-                var table_indexes = table.Fields.Where(t => t.IndexType == IndexType.Simple
-                    || t.IndexType == IndexType.Unique).Select(f => f.IndexName.Trim().ToUpperInvariant());
-                indexes.AddRange(table_indexes);
-            }
-            var duplicates = indexes.Where(n => indexes.Count(m => m == n) > 1).Distinct();
-            return !duplicates.Any();
+            return GetDuplicateIndexNames().Count < 1;
         }
-        
+
+        /// <summary>
+        /// Gets index names that are used more than once within the schema, incl. the names of the foreign keys, because
+        /// a foreign key has an index with the same name. SQLite needs index names that are unique within the database.
+        /// </summary>
+        public List<string> GetDuplicateIndexNames()
+        {
+            return _tables.SelectMany(t => t.Fields)
+                .Where(f => f.IndexType != IndexType.None && f.IndexType != IndexType.Primary
+                    && !f.IndexName.IsNullOrWhiteSpace())
+                .GroupBy(f => f.IndexName, StringComparer.OrdinalIgnoreCase)
+                .Where(g => g.Count() > 1)
+                .Select(g => g.Key)
+                .ToList();
+        }
+
         #endregion
 
         /// <summary>
@@ -208,11 +218,11 @@ namespace A5Soft.DAL.Core.DbSchema
         /// <returns>an ordered list of DbTableSchema</returns>
         public List<TableSchema> GetTablesInCreateOrder()
         {
-            foreach (var tbl in _tables) tbl.MarkAsNotProcessed();
+            // not a flag of the table, because several databases can be created from the same tables at once
+            var processed = new HashSet<TableSchema>();
             var result = new List<TableSchema>();
-            foreach (var tbl in _tables) result.AddRange(tbl.GetListOrderedByForeignKey(_tables));
+            foreach (var tbl in _tables) result.AddRange(tbl.GetListOrderedByForeignKey(_tables, processed));
             return result;
         }
-
     }
 }

@@ -64,18 +64,12 @@ namespace A5Soft.DAL.Core
         /// </summary>
         bool IsTransactionInProgress { get; }
 
-
-
         /// <summary>
-        /// Gets or sets a query timeout in ms. 
+        /// Gets or sets a query timeout in ms, zero for no limit. By default one minute.
         /// </summary>
+        /// <remarks>The value applies to everybody who shares the agent. To set it for a single long report, use a copy of
+        /// the agent (see <see cref="GetCopy"/>) and an ORM service of the copy.</remarks>
         int QueryTimeOut { get; set; }
-
-        /// <summary>
-        /// Gets or sets whether a transaction is stored within SqlAgent instance.
-        /// If not, a transaction is stored within AsyncLocal storage.
-        /// </summary>
-        bool UseTransactionPerInstance { get; set; }
 
         /// <summary>
         /// Gets or sets whether a boolean type is stored as TinyInt, i.e. param values needs
@@ -84,7 +78,8 @@ namespace A5Soft.DAL.Core
         bool BooleanStoredAsTinyInt { get; set; }
 
         /// <summary>
-        /// Gets or sets whether a Guid type is stored as Blob. Otherwise, Guid is stored as CHAR(32).
+        /// Gets or sets whether a Guid type is stored as Blob (Binary(16) on mysql).
+        /// Otherwise, Guid is stored as CHAR(32).
         /// </summary>
         bool GuidStoredAsBlob { get; set; }
 
@@ -230,8 +225,8 @@ namespace A5Soft.DAL.Core
         /// at the initiation (e.g. if connection is opening too long)</param>
         /// <remarks>
         /// <para>Do not catch exceptions of the database within the method, catch them around the whole transaction. A call within
-        /// another transaction joins it, i.e. if its exception is caught, the part that did not fail is committed. After a
-        /// deadlock MySql has already rolled back everything, i.e. any further statement and the commit are an exception.</para>
+        /// another transaction joins it, i.e. if its exception is caught, the commit of the whole transaction is an exception, and
+        /// nothing is saved. The same goes for a deadlock, because MySql has already rolled back everything.</para>
         /// <para>Await everything within the method, one after another, because a connection executes one statement at a time.
         /// Only the calls of this agent belong to the transaction, not those of its copies (<see cref="GetCopy"/>).</para>
         /// <para>Do not change the structure of the database within the method, incl. TRUNCATE TABLE: MySql commits everything

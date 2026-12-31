@@ -8,11 +8,15 @@ namespace A5Soft.DAL.Core
     [Serializable]
     public class SqlException : Exception
     {
-
         /// <summary>
         /// A code of the exception as defined by the SQL server implementation.
         /// </summary>
         public int Code { get; }
+
+        /// <summary>
+        /// A kind of the error that does not depend on the SQL server implementation.
+        /// </summary>
+        public SqlErrorKind Kind { get; } = SqlErrorKind.Other;
 
         /// <summary>
         /// An SQL statement that caused an exception.
@@ -38,11 +42,17 @@ namespace A5Soft.DAL.Core
             RollbackException = rollbackException;
         }
 
+        public SqlException(string message, int code, string statement, Exception innerException, SqlErrorKind kind,
+            Exception rollbackException = null) : this(message, code, statement, innerException, rollbackException)
+        {
+            Kind = kind;
+        }
+
 
         public SqlException GetRollbackException(Exception rollbackException)
         {
             var message = $"WARNING!!! Failed to rollback a transaction, data my be corrupted!\r\nOriginal Exception:\r\n{Message}\r\nRollback exception:\r\n{rollbackException?.Message}";
-            return new SqlException(message, Code, Statement, InnerException, rollbackException);
+            return new SqlException(message, Code, Statement, InnerException, Kind, rollbackException);
         }
 
         public static SqlException GetRollbackException(Exception primaryException, Exception rollbackException)

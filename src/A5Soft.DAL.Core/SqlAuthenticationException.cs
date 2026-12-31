@@ -9,11 +9,11 @@ namespace A5Soft.DAL.Core
     public class SqlAuthenticationException : SqlException
     {
         /// <inheritdoc />
-        public SqlAuthenticationException(string message, int code, string statement, Exception innerException) 
-            : base(message, code, statement, innerException) { }
+        public SqlAuthenticationException(string message, int code, string statement, Exception innerException)
+            : base(message, code, statement, innerException, SqlErrorKind.AccessDenied) { }
 
         /// <inheritdoc />
-        public SqlAuthenticationException(string message, int code, string statement, Exception innerException, 
-            Exception rollbackException) : base(message, code, statement, innerException, rollbackException) { }
+        public SqlAuthenticationException(string message, int code, string statement, Exception innerException,
+            Exception rollbackException) : base(message, code, statement, innerException, SqlErrorKind.AccessDenied, rollbackException) { }
     }
 }

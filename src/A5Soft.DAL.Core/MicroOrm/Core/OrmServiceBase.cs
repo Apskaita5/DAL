@@ -189,7 +189,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             var map = GetEntityMap<T>();
 
-            var parameters = new SqlParam[] { SqlParam.Create(map.PrimaryKeyFieldName, id) };
+            var parameters = new[] { map.GetPrimaryKeyParam(id) };
 
             if (!map.FetchQueryToken.IsNullOrWhiteSpace())
             {
@@ -220,7 +220,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             var map = GetEntityMap<T>();
 
-            var parameters = new SqlParam[] { SqlParam.Create(map.PrimaryKeyFieldName, id) };
+            var parameters = new[] { map.GetPrimaryKeyParam(id) };
 
             if (!map.FetchQueryToken.IsNullOrWhiteSpace())
             {
@@ -683,7 +683,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             // not cached, because every combination of the fields is a different statement
             return Agent.ExecuteCommandRawAsync(GetUpdateFieldsStatement(map, fields),
-                fields.Append(SqlParam.Create(map.PrimaryKeyFieldName, primaryKey)).ToArray());
+                fields.Append(map.GetPrimaryKeyParam(primaryKey)).ToArray());
         }
 
         /// <inheritdoc cref="IOrmService.UpdateFieldsAsync{T}(object, Action{FieldValues{T}})"/>
@@ -759,7 +759,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             return Agent.ExecuteCommandRawAsync(
                 map.GetOrAddDeleteStatement(GetDeleteStatement),
-                new SqlParam[] { SqlParam.Create(map.PrimaryKeyFieldName, primaryKey) });
+                new[] { map.GetPrimaryKeyParam(primaryKey) });
         }
 
         /// <summary>

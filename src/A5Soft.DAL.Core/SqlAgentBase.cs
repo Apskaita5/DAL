@@ -60,9 +60,6 @@ namespace A5Soft.DAL.Core
         /// <inheritdoc cref="ISqlAgent.QueryTimeOut"/>
         public virtual int QueryTimeOut { get; set; } = 10000;
 
-        /// <inheritdoc cref="ISqlAgent.UseTransactionPerInstance"/>
-        public bool UseTransactionPerInstance { get; set; } = false;
-
         /// <inheritdoc cref="ISqlAgent.BooleanStoredAsTinyInt"/>
         public bool BooleanStoredAsTinyInt { get; set; } = true;
 
@@ -94,8 +91,8 @@ namespace A5Soft.DAL.Core
         /// <param name="databaseName">a name of the database to use (if any)</param>
         /// <param name="sqlDictionary">an implementation of SQL dictionary to use (if any)</param>
         /// <param name="healthChangeHandler">a method to invoke once when the health of the server drops and
-        /// once when it recovers (if any). Can be invoked by several threads at once and hold up a query,
-        /// i.e. should be thread safe and fast. Its exceptions are ignored.</param>
+        /// once when it recovers (if any). It is invoked on a thread of the thread pool, outside of any transaction,
+        /// i.e. it can use the same agent and does not hold up a query. Its exceptions are ignored.</param>
         protected SqlAgentBase(string baseConnectionString, bool allowEmptyConnString,
             string databaseName, ISqlDictionary sqlDictionary, Action<HealthCheckResult> healthChangeHandler)
         {
@@ -123,7 +120,6 @@ namespace A5Soft.DAL.Core
             GuidStoredAsBlob = agentToClone.GuidStoredAsBlob;
             TimeOrderedGuidKeys = agentToClone.TimeOrderedGuidKeys;
             QueryTimeOut = agentToClone.QueryTimeOut;
-            UseTransactionPerInstance = agentToClone.UseTransactionPerInstance;
             _healthChangeHandler = agentToClone._healthChangeHandler;
             _sqlDictionary = agentToClone._sqlDictionary;
         }
@@ -190,14 +186,21 @@ namespace A5Soft.DAL.Core
         /// <param name="health">current health state, the reason and the exception (if any)</param>
         protected void ReportHealthChange(HealthCheckResult health)
         {
-            try
+            if (null == _healthChangeHandler) return;
+
+            // on another thread and without the context of the query that noticed the change, because the query could be a part
+            // of a transaction, and a log entry that is saved by the same agent would be rolled back with it
+            ThreadPool.UnsafeQueueUserWorkItem(_ =>
             {
-                _healthChangeHandler?.Invoke(health);
-            }
-            catch (Exception ex)
-            {
-                Trace.WriteLine($"Health change handler failed: {ex}");   // never breaks a query
-            }
+                try
+                {
+                    _healthChangeHandler(health);
+                }
+                catch (Exception ex)
+                {
+                    Trace.WriteLine($"Health change handler failed: {ex}");   // would stop the app
+                }
+            }, null);
         }
 
         #endregion

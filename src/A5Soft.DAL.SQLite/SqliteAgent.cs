@@ -4,6 +4,7 @@ using Microsoft.Data.Sqlite;
 using System;
 using System.Collections.Generic;
 using System.Data.Common;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -42,24 +43,41 @@ namespace A5Soft.DAL.SQLite
     /// '2026-12-31' is less than '2026-12-31 00:00:00'. Texts are case sensitive (unlike in MySql), and LIKE only ignores
     /// the case of the letters a-z. The length of a text and the range of a number are not checked, i.e. SQLite saves
     /// values that MySql refuses.</para>
-    /// <para>Connections. The pool is not limited, but a transaction that has changed more than about 2 MB locks the whole file
-    /// for the other connections, incl. the one that fetches the lookups that are not cached within the transaction, i.e.
-    /// "database is locked" after the timeout. For such transactions switch the file to the WAL mode once by
+    /// <para>Connections. The pool is not limited, but a transaction that has changed more than <see cref="CacheSize"/>
+    /// locks the whole file for the other connections, incl. the one that fetches the lookups that are not cached within the transaction,
+    /// i.e. "database is locked" after the timeout. For such transactions switch the file to the WAL mode once by
     /// PRAGMA journal_mode=WAL (not for a file on a network drive).</para>
     /// </remarks>
     public class SqliteAgent : AdoNetAgentBase
     {
+        #region Constants
+
         internal const string ImplementationId = "sqlite";
 
-        // SQLITE_CANTOPEN, SQLITE_CONSTRAINT and SQLITE_NOTADB, the provider does not have constants for them
+        // the codes of SQLite, the provider does not have constants for them
+        private const int BusyErrorCode = 5;
+        private const int LockedErrorCode = 6;
         private const int CannotOpenErrorCode = 14;
         private const int ConstraintErrorCode = 19;
         private const int NotDatabaseErrorCode = 26;
+        // the extended codes of a constraint
+        private const int ForeignKeyErrorCode = 787;
+        private const int TriggerErrorCode = 1811;  // also a foreign key with RESTRICT
+        private const int PrimaryKeyErrorCode = 1555;
+        private const int UniqueErrorCode = 2067;
+
+        // the numbers of the native function sqlite3_db_status, the provider does not have constants for them
+        private const int CacheHitStatus = 7;
+        private const int CacheMissStatus = 8;
 
         // the first 16 bytes of every SQLite database that is not encrypted
         private static readonly byte[] FileHeader = Encoding.ASCII.GetBytes("SQLite format 3\0");
 
+        #endregion
+
         private string _connectionString;
+        private long _cacheHits;
+        private long _cacheMisses;
 
 
         /// <summary>
@@ -84,7 +102,10 @@ namespace A5Soft.DAL.SQLite
         /// Clones an SqliteAgent instance.
         /// </summary>
         /// <param name="agentToClone">an SqliteAgent instance to clone</param>
-        private SqliteAgent(SqliteAgent agentToClone) : base(agentToClone) { }
+        private SqliteAgent(SqliteAgent agentToClone) : base(agentToClone)
+        {
+            CacheSize = agentToClone.CacheSize;
+        }
 
 
         #region Properties
@@ -120,6 +141,15 @@ namespace A5Soft.DAL.SQLite
         /// </summary>
         public override bool SupportsEncryptedDatabases => true;
 
+        /// <summary>
+        /// Gets or sets a size of the page cache in MB (32 by default). Zero is the default of SQLite, i.e. 2 MB.
+        /// </summary>
+        /// <remarks>Every connection has its own cache, but it only takes as much memory as it needs. A larger cache is mostly
+        /// useful for an encrypted database, because the pages in the cache are already decrypted. It is also the size
+        /// of the changes that a transaction can make without locking the file for the other connections.
+        /// <see cref="GetServerHealthAsync"/> tells how well the cache works.</remarks>
+        public int CacheSize { get; set; } = 32;
+
         private string FilePath => CurrentDatabase.Trim();
 
         #endregion
@@ -137,18 +167,41 @@ namespace A5Soft.DAL.SQLite
         {
             _connectionString ??= GetConnectionString();
 
-            var result = new SqliteConnection(_connectionString);
+            // the timeout of BEGIN, which is not executed by a command
+            var result = new SqliteConnection(_connectionString)
+            {
+                DefaultTimeout = ToSeconds(QueryTimeOut)
+            };
+
             try
             {
-                await result.OpenAsync(cancellationToken).ConfigureAwait(false);
+                await result.OpenAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                PrepareCache(result.Handle);
                 return result;
             }
             catch (Exception ex)
             {
-                await CloseAsync(result).ConfigureAwait(false);
+                await CloseAsync(result)
+                    .ConfigureAwait(false);
                 if (ex is SqliteException) throw ToSqlException(ex, string.Empty);
                 throw;
             }
+        }
+
+        private void PrepareCache(SQLitePCL.sqlite3 handle)
+        {
+            // what the connection has read before it was returned to the pool; also resets its counters
+            _ = SQLitePCL.raw.sqlite3_db_status(handle, CacheHitStatus, out var hits, out _, 1);
+            _ = SQLitePCL.raw.sqlite3_db_status(handle, CacheMissStatus, out var misses, out _, 1);
+            Interlocked.Add(ref _cacheHits, hits);
+            Interlocked.Add(ref _cacheMisses, misses);
+
+            // a setting of the connection, which another agent could have used before with another size;
+            // if it fails, the query itself reports the problem
+            // Performance. Takes about 1 µs.
+            var kilobytes = CacheSize > 0 ? CacheSize * 1024L : 2000;
+            _ = SQLitePCL.raw.sqlite3_exec(handle, $"PRAGMA cache_size = -{kilobytes}");
         }
 
         private string GetConnectionString()
@@ -190,20 +243,32 @@ namespace A5Soft.DAL.SQLite
 
             if (!(exception is SqliteException ex)) return null;
 
+            var message = $"SQLite returned an exception: Code={ex.SqliteErrorCode};"
+                + $" ExtendedCode={ex.SqliteExtendedErrorCode}; Message='{ex.Message}'{Environment.NewLine}"
+                + $"SQL statement/query that caused the exception:{Environment.NewLine}{statement}";
+
             switch (ex.SqliteErrorCode)
             {
+                case ConstraintErrorCode:
+                    return new SqlException(message, ex.SqliteErrorCode, statement, ex,
+                        ex.SqliteExtendedErrorCode == ForeignKeyErrorCode
+                            || (ex.SqliteExtendedErrorCode == TriggerErrorCode && ex.Message.Contains("FOREIGN KEY"))
+                            ? SqlErrorKind.ForeignKey
+                            : ex.SqliteExtendedErrorCode == PrimaryKeyErrorCode || ex.SqliteExtendedErrorCode == UniqueErrorCode
+                            ? SqlErrorKind.DuplicateKey : SqlErrorKind.Other);
+                case BusyErrorCode:
+                case LockedErrorCode:
+                    return new SqlTransientException(message, ex.SqliteErrorCode, statement, ex,
+                        SqlErrorKind.Locked, TimeSpan.FromSeconds(10));
                 case NotDatabaseErrorCode:
                     return new SqlAuthenticationException($"The password of the database {FilePath} is missing or wrong,"
                         + $" the database is not encrypted or it is not an SQLite database. {ex.Message}",
                         ex.SqliteErrorCode, statement, ex);
                 case CannotOpenErrorCode:
                     return new SqlException($"Cannot open the database file {FilePath}. {ex.Message}",
-                        ex.SqliteErrorCode, statement, ex);
+                        ex.SqliteErrorCode, statement, ex, SqlErrorKind.ConnectionFailed);
                 default:
-                    return new SqlException($"SQLite returned an exception: Code={ex.SqliteErrorCode};"
-                        + $" ExtendedCode={ex.SqliteExtendedErrorCode}; Message='{ex.Message}'{Environment.NewLine}"
-                        + $"SQL statement/query that caused the exception:{Environment.NewLine}{statement}",
-                        ex.SqliteErrorCode, statement, ex);
+                    return new SqlException(message, ex.SqliteErrorCode, statement, ex);
             }
         }
 
@@ -217,7 +282,7 @@ namespace A5Soft.DAL.SQLite
             // SQLite would create an empty file, and later it would look as if the tables were missing
             if (!File.Exists(FilePath)) throw new SqlException(
                 $"Cannot open the database file {FilePath}, because it does not exist.",
-                CannotOpenErrorCode, string.Empty, null);
+                CannotOpenErrorCode, string.Empty, null, SqlErrorKind.ConnectionFailed);
 
             // SQLite does not read the file until the first query, i.e. does not notice that a password is missing
             await FetchTableRawAsync("SELECT COUNT(*) FROM sqlite_master", null).ConfigureAwait(false);
@@ -256,20 +321,43 @@ namespace A5Soft.DAL.SQLite
         /// <inheritdoc cref="ISqlAgent.GetCopy"/>
         public override SqlAgentBase GetCopy() => new SqliteAgent(this);
 
-        /// <inheritdoc cref="ISqlAgent.GetServerHealthAsync"/>
+        /// <summary>
+        /// Checks if the database can be read. The details contain the size of the file and of the WAL file, the memory
+        /// used by SQLite (all the databases of the process), and how many pages were found in the cache since the last check.
+        /// </summary>
+        /// <remarks>A WAL file that only grows means that somebody does not close a reader. If an encrypted database
+        /// finds few pages in the cache, a larger <see cref="CacheSize"/> could help. Otherwise a low number is normal,
+        /// because the operating system keeps the file in the memory anyway.</remarks>
         public override async Task<HealthCheckResult> GetServerHealthAsync()
         {
             try
             {
-                await TestConnectionAsync().ConfigureAwait(false);
-                var version = await FetchTableRawAsync("SELECT sqlite_version()", null).ConfigureAwait(false);
-                return new HealthCheckResult(false, $"SQLite v. {version.Rows[0].GetString(0)}.");
+                await TestConnectionAsync()
+                    .ConfigureAwait(false);
+                var version = await FetchTableRawAsync("SELECT sqlite_version()", null)
+                    .ConfigureAwait(false);
+                return new HealthCheckResult(false, $"SQLite v. {version.Rows[0].GetString(0)}. {GetHealthDetails()}");
             }
             catch (Exception ex)
             {
                 return new HealthCheckResult(ex);
             }
         }
+
+        private string GetHealthDetails()
+        {
+            var walFile = new FileInfo(FilePath + "-wal");
+            var hits = Interlocked.Exchange(ref _cacheHits, 0);
+            var pages = hits + Interlocked.Exchange(ref _cacheMisses, 0);
+
+            return $"File {ToMegabytes(new FileInfo(FilePath).Length)}, WAL {ToMegabytes(walFile.Exists ? walFile.Length : 0)}."
+                + $" Memory {ToMegabytes(SQLitePCL.raw.sqlite3_memory_used())},"
+                + $" highest {ToMegabytes(SQLitePCL.raw.sqlite3_memory_highwater(0))}."
+                + $" Pages read {pages}, found in the cache {(pages < 1 ? 0 : 100 * hits / pages)} %.";
+        }
+
+        private static string ToMegabytes(long bytes)
+            => (bytes / 1048576d).ToString("0.0", CultureInfo.InvariantCulture) + " MB";
 
         /// <summary>
         /// Closes the idle connections, so that the database file could be moved or replaced.
@@ -350,11 +438,26 @@ namespace A5Soft.DAL.SQLite
             {
                 using (var command = connection.CreateCommand())
                 {
+                    command.CommandText = "PRAGMA journal_mode";
+                    var isWal = "wal".Equals(await command.ExecuteScalarAsync().ConfigureAwait(false));
+
+                    // In the WAL mode the pages stay in another file as long as somebody else reads the database, and
+                    // after a crash neither the old nor the new password would open it. The mode cannot be changed if
+                    // anybody else uses the database, i.e. it is an exception, and the password is not changed.
+                    if (isWal)
+                    {
+                        command.CommandText = "PRAGMA journal_mode = DELETE";
+                        await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+                    }
+
                     command.CommandText = $"PRAGMA rekey = '{password.Replace("'", "''")}'";
                     await command.ExecuteNonQueryAsync().ConfigureAwait(false);
-                    // in the WAL mode the database file is not changed until a checkpoint
-                    command.CommandText = "PRAGMA wal_checkpoint(TRUNCATE)";
-                    await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+
+                    if (isWal)
+                    {
+                        command.CommandText = "PRAGMA journal_mode = WAL";
+                        await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+                    }
                 }
             }
             catch (SqliteException ex)
@@ -389,21 +492,42 @@ namespace A5Soft.DAL.SQLite
                 "Cannot change the structure of the database while a transaction is in progress.");
 
             var connection = await OpenConnectionAsync().ConfigureAwait(false);
-            // foreign keys cannot be switched off within a transaction; they are on again when the connection is reopened
-            var currentStatement = "PRAGMA foreign_keys = OFF";
+            var currentStatement = string.Empty;
+            DbTransaction transaction = null;
+
+            async Task ExecuteAsync(string statement)
+            {
+                currentStatement = statement;
+                using (var command = CreateCommand(connection, transaction, statement, null))
+                    await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+            }
+
             try
             {
-                using (var command = CreateCommand(connection, null, currentStatement, null))
-                    await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+                // foreign keys cannot be switched off within a transaction; they are on again when the connection is reopened
+                await ExecuteAsync("PRAGMA foreign_keys = OFF").ConfigureAwait(false);
 
                 // rolled back when disposed without a commit
-                using (var transaction = await connection.BeginTransactionAsync().ConfigureAwait(false))
+                using (transaction = await connection.BeginTransactionAsync().ConfigureAwait(false))
                 {
+                    var others = new Dictionary<string, string>();
                     foreach (var statement in statements)
                     {
-                        currentStatement = statement;
-                        using (var command = CreateCommand(connection, transaction, statement, null))
-                            await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+                        if (statement == SqliteSchemaManager.ReplaceTableStart)
+                            others = await FetchOtherObjectsAsync(connection, transaction)
+                                .ConfigureAwait(false);
+
+                        await ExecuteAsync(statement)
+                            .ConfigureAwait(false);
+
+                        if (statement != SqliteSchemaManager.ReplaceTableEnd) continue;
+
+                        // they were dropped together with the old table
+                        var left = await FetchOtherObjectsAsync(connection, transaction)
+                            .ConfigureAwait(false);
+                        foreach (var item in others.Where(o => !left.ContainsKey(o.Key)))
+                            await ExecuteAsync(item.Value)
+                                .ConfigureAwait(false);
                     }
 
                     currentStatement = "PRAGMA foreign_key_check";
@@ -413,21 +537,53 @@ namespace A5Soft.DAL.SQLite
                         if (await reader.ReadAsync().ConfigureAwait(false)) throw new SqlException(
                             $"The structure of the database is not changed, because table {reader.GetString(0)} would"
                             + $" reference rows of {reader.GetString(2)} that do not exist.", ConstraintErrorCode,
-                            string.Join(Environment.NewLine, statements), null);
+                            string.Join(Environment.NewLine, statements), null, SqlErrorKind.ForeignKey);
                     }
 
                     currentStatement = "COMMIT";
-                    await transaction.CommitAsync().ConfigureAwait(false);
+                    await transaction.CommitAsync()
+                        .ConfigureAwait(false);
                 }
             }
             catch (SqliteException ex)
             {
+                // the settings of the connection are not rolled back, i.e. it should not go back to the pool
+                SqliteConnection.ClearPool((SqliteConnection)connection);
                 throw ToSqlException(ex, currentStatement);
             }
             finally
             {
                 await CloseAsync(connection).ConfigureAwait(false);
             }
+        }
+
+        /// <summary>
+        /// Fetches the statements of all the triggers and the indexes that a schema cannot describe, i.e. those of several
+        /// fields, of an expression, of a part of the rows or with a collation. They are created by
+        /// <see cref="Core.DbSchema.Fluent.UpgradeBuilder.ExecuteSql"/>.
+        /// </summary>
+        /// <returns>statements by the names</returns>
+        private async Task<Dictionary<string, string>> FetchOtherObjectsAsync(DbConnection connection,
+            DbTransaction transaction)
+        {
+            var result = new Dictionary<string, string>();
+
+            using (var command = CreateCommand(connection, transaction, @"
+                SELECT o.type || ' ' || o.name, o.sql
+                FROM sqlite_master o
+                WHERE o.type = 'trigger' OR (o.type = 'index' AND o.sql IS NOT NULL AND NOT EXISTS (
+                    SELECT 1
+                    FROM pragma_index_list(o.tbl_name) i JOIN pragma_index_xinfo(i.name) f
+                    WHERE i.name = o.name AND i.partial = 0 AND f.key = 1
+                    GROUP BY i.name
+                    HAVING COUNT(*) = 1 AND COUNT(f.name) = 1 AND MIN(f.coll) = 'BINARY'))", null))
+            using (var reader = await command.ExecuteReaderAsync().ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync().ConfigureAwait(false))
+                    result.Add(reader.GetString(0), reader.GetString(1));
+            }
+
+            return result;
         }
     }
 }

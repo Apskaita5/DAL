@@ -270,7 +270,7 @@ namespace A5Soft.DAL.Core
         /// <returns></returns>
         public int GetValues(object[] values)
         {
-            throw new NotImplementedException();
+            throw new NotSupportedException();
         }
 
         /// <summary>
@@ -289,7 +289,7 @@ namespace A5Soft.DAL.Core
         /// <returns></returns>
         public IDataReader GetData(int i)
         {
-            throw new NotImplementedException();
+            throw new NotSupportedException();
         }
 
 
@@ -389,7 +389,7 @@ namespace A5Soft.DAL.Core
         /// <returns></returns>
         public long GetChars(int i, long fieldoffset, char[] buffer, int bufferoffset, int length)
         {
-            throw new NotImplementedException();
+            throw new NotSupportedException();
         }
 
         internal override object GetColumnValue(int i)

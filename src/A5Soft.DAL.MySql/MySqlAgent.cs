@@ -26,6 +26,8 @@ namespace A5Soft.DAL.MySql
     public class MySqlAgent : AdoNetAgentBase
     {
         internal const string ImplementationId = "mysql";
+        // ER_LOCK_NOWAIT, the connector does not have a constant for it
+        private const int LockNoWaitErrorCode = 3572;
 
         private string _connectionString;
 
@@ -49,8 +51,8 @@ namespace A5Soft.DAL.MySql
         /// <param name="databaseName">a name of the database to use (if any)</param>
         /// <param name="sqlDictionary">an implementation of SQL dictionary to use (if any)</param>
         /// <param name="healthChangeHandler">a method to invoke once when the health of the server drops and
-        /// once when it recovers (if any). Can be invoked by several threads at once and hold up a query,
-        /// i.e. should be thread safe and fast. Its exceptions are ignored.</param>
+        /// once when it recovers (if any). It is invoked on a thread of the thread pool, outside of any transaction,
+        /// i.e. it can use the same agent and does not hold up a query. Its exceptions are ignored.</param>
         public MySqlAgent(string baseConnectionString, string databaseName, ISqlDictionary sqlDictionary,
             Action<HealthCheckResult> healthChangeHandler)
             : base(baseConnectionString, false, databaseName, sqlDictionary, healthChangeHandler) { }
@@ -60,7 +62,6 @@ namespace A5Soft.DAL.MySql
         /// </summary>
         /// <param name="agentToClone">a MySqlAgent instance to clone</param>
         private MySqlAgent(MySqlAgent agentToClone) : base(agentToClone) { }
-
 
         #region Properties
 
@@ -131,28 +132,57 @@ namespace A5Soft.DAL.MySql
         /// <inheritdoc />
         protected override SqlException ToSqlException(Exception exception, string statement)
         {
-            // the connector does not convert these if the connection is lost while the rows are read
-            if (exception is IOException || exception is SocketException || exception is MySqlProtocolException)
-                return new SqlException($"The connection to the MySql server is lost. {exception.Message}",
-                    0, statement, exception);
+            var ex = exception as MySqlException;
 
-            if (!(exception is MySqlException ex)) return null;
+            // the connector does not convert some of these; otherwise they are the inner exceptions without an error code
+            if (IsConnectionLost(exception) || (ex?.ErrorCode == MySqlErrorCode.None && IsConnectionLost(ex.InnerException))
+                || ex?.ErrorCode == MySqlErrorCode.ServerShutdown)
+                return new SqlTransientException($"The connection to the MySql server is lost. {exception.Message}",
+                    ex?.Number ?? 0, statement, exception, SqlErrorKind.ConnectionLost, TimeSpan.FromSeconds(10));
+
+            if (null == ex) return null;
+
+            var message = $"MySql server returned an exception: Code={ex.ErrorCode};"
+                + $" Number={ex.Number}; SqlState={ex.SqlState}; Message='{ex.Message}'{Environment.NewLine}"
+                + $"SQL statement/query that caused the exception:{Environment.NewLine}{statement}";
 
             switch (ex.ErrorCode)
             {
+                case MySqlErrorCode.DuplicateKeyEntry:
+                case MySqlErrorCode.DuplicateEntryWithKeyName:
+                    return new SqlException(message, ex.Number, statement, ex, SqlErrorKind.DuplicateKey);
+                case MySqlErrorCode.NoReferencedRow:
+                case MySqlErrorCode.NoReferencedRow2:
+                case MySqlErrorCode.RowIsReferenced:
+                case MySqlErrorCode.RowIsReferenced2:
+                    return new SqlException(message, ex.Number, statement, ex, SqlErrorKind.ForeignKey);
+                case MySqlErrorCode.CommandTimeoutExpired:
+                    return new SqlException(message, ex.Number, statement, ex, SqlErrorKind.Timeout);
+                case MySqlErrorCode.LockDeadlock:
+                    return new SqlTransientException(message, ex.Number, statement, ex,
+                        SqlErrorKind.Deadlock, TimeSpan.FromMilliseconds(1000));
+                case MySqlErrorCode.LockWaitTimeout:
+                case (MySqlErrorCode)LockNoWaitErrorCode:
+                    return new SqlTransientException(message, ex.Number, statement, ex,
+                        SqlErrorKind.Locked, TimeSpan.FromSeconds(10));
+                case MySqlErrorCode.ConnectionCountError:
+                case MySqlErrorCode.TooManyUserConnections:
+                    return new SqlTransientException(message, ex.Number, statement, ex,
+                        SqlErrorKind.ConnectionFailed, TimeSpan.FromSeconds(30));
                 case MySqlErrorCode.AccessDenied:
                 case MySqlErrorCode.DatabaseAccessDenied:
                     return new SqlAuthenticationException($"Access denied. {ex.Message}", ex.Number, statement, ex);
                 case MySqlErrorCode.UnableToConnectToHost:
-                    return new SqlException("Unable to connect to the MySql server. Server is down, host address"
-                        + $" is invalid or connection is blocked by a firewall. {ex.Message}", ex.Number, statement, ex);
+                    return new SqlTransientException("Unable to connect to the MySql server. Server is down, host address"
+                        + " is invalid, connection is blocked by a firewall or all the connections of the pool are in use."
+                        + $" {ex.Message}", ex.Number, statement, ex, SqlErrorKind.ConnectionFailed, TimeSpan.FromSeconds(30));
                 default:
-                    return new SqlException($"MySql server returned an exception: Code={ex.ErrorCode};"
-                        + $" Number={ex.Number}; SqlState={ex.SqlState}; Message='{ex.Message}'{Environment.NewLine}"
-                        + $"SQL statement/query that caused the exception:{Environment.NewLine}{statement}",
-                        ex.Number, statement, ex);
+                    return new SqlException(message, ex.Number, statement, ex);
             }
         }
+
+        private static bool IsConnectionLost(Exception exception) => exception is IOException
+            || exception is SocketException || exception is MySqlProtocolException;
 
         /// <inheritdoc />
         protected override bool IsTransactionAborted(SqlException exception)

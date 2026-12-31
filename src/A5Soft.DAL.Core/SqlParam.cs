@@ -107,6 +107,8 @@ namespace A5Soft.DAL.Core
         /// instead of using built in SQL parameter functionality; never use it for a text that is entered by a user,
         /// because the value becomes a part of the statement as it is, i.e. it could be any other statement (SQL injection)</param>
         /// <returns>a new SQL query parameter</returns>
+        /// <remarks>If the name is replaced in the query, it is also replaced inside of other words, e.g. id in client_id.
+        /// Use a name that cannot be a part of anything else, e.g. {id}.</remarks>
         public static SqlParam Create<T>(string name, T value, bool replaceInQuery = false)
         {
             var isNull = value.IsNullOrDbNull();

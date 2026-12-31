@@ -267,7 +267,6 @@ namespace A5Soft.DAL.Core.DbSchema
         {
             var errors = schema.GetDataErrorsString();
             if (!errors.IsNullOrWhiteSpace()) throw new ArgumentException(errors, nameof(schema));
-            if (!schema.AllIndexesUnique()) schema.SetSafeIndexNames();
 
             // includes the version table and the tables of the other apps
             var actualSchema = await GetDbSchemaAsync(ct)
@@ -474,6 +473,10 @@ namespace A5Soft.DAL.Core.DbSchema
             IProgress<CloneProgressArgs> progress = null, CancellationToken ct = default)
         {
             if (null == cloneManager) throw new ArgumentNullException(nameof(cloneManager));
+            if (null == schemaToUse && !IsActualSchemaComplete
+                && !SqlImplementationId.EqualsByConvention(cloneManager.SqlImplementationId))
+                throw new ArgumentNullException(nameof(schemaToUse), $"{Agent.Name} does not store the whole structure, e.g."
+                    + " the number of decimals, i.e. the amounts would be rounded to whole numbers. Use the schema of the app.");
 
             progress?.Report(new CloneProgressArgs(CloneProgressArgs.Stage.FetchingSchema, 
                 string.Empty, 0));
@@ -481,25 +484,33 @@ namespace A5Soft.DAL.Core.DbSchema
             if (null == schemaToUse)
                 schemaToUse = await GetDbSchemaAsync(ct).ConfigureAwait(false);
 
-            if (CloneCanceled(progress, ct)) return;
+            if (CloneCanceled(progress, ct)) ct.ThrowIfCancellationRequested();
 
             progress?.Report(new CloneProgressArgs(CloneProgressArgs.Stage.CreatingSchema, 
                 string.Empty, 0));
 
             await cloneManager.CreateDatabaseAsync(schemaToUse).ConfigureAwait(false);
 
-            if (CloneCanceled(progress, ct)) return;
+            if (CloneCanceled(progress, ct)) ct.ThrowIfCancellationRequested();
 
             await cloneManager.Agent.ExecuteInTransactionAsync(async () =>
             {
-                await cloneManager.DisableForeignKeysForCurrentTransactionAsync().ConfigureAwait(false);
-                await CopyData(schemaToUse, cloneManager, progress, ct).ConfigureAwait(false);
+                await cloneManager.DisableForeignKeysForCurrentTransactionAsync()
+                    .ConfigureAwait(false);
+                await CopyData(schemaToUse, cloneManager, progress, ct)
+                    .ConfigureAwait(false);
+                // otherwise the rows that are copied already would be committed as if they were a complete copy
+                ct.ThrowIfCancellationRequested();
             }, ct).ConfigureAwait(false);
 
-            if (!ct.IsCancellationRequested) progress?.Report(
-                new CloneProgressArgs(CloneProgressArgs.Stage.Completed, 
-                    string.Empty, 100));
+            progress?.Report(new CloneProgressArgs(CloneProgressArgs.Stage.Completed, string.Empty, 100));
         }
+
+        /// <summary>
+        /// Gets a value indicating whether <see cref="GetDbSchemaAsync"/> returns everything that is needed to create
+        /// the same tables in a database of another engine. By default true.
+        /// </summary>
+        protected virtual bool IsActualSchemaComplete => true;
 
         protected static bool CloneCanceled(IProgress<CloneProgressArgs> progress, CancellationToken ct)
         {
@@ -533,37 +544,42 @@ namespace A5Soft.DAL.Core.DbSchema
             // referenced tables first, because not all the databases can switch off foreign keys
             var tables = schema.GetTablesInCreateOrder();
 
-            progress?.Report(new CloneProgressArgs(CloneProgressArgs.Stage.FetchingRowCount, string.Empty, 0));
-
-            long totalRowCount = 0;
-            foreach (var table in tables)
+            // all the tables are read as they were at the same moment, otherwise e.g. the lines of a document
+            // that is saved in the meantime would be copied without the document
+            await agent.ExecuteInTransactionAsync(async () =>
             {
-                var count = await agent.FetchTableRawAsync(GetSelectRowCountStatement(table), null, ct)
-                    .ConfigureAwait(false);
-                totalRowCount += count.Rows[0].GetInt64(0);
-                if (CloneCanceled(progress, ct)) return;
-            }
+                progress?.Report(new CloneProgressArgs(CloneProgressArgs.Stage.FetchingRowCount, string.Empty, 0));
 
-            long currentRow = 0;
-            foreach (var table in tables)
-            {
-                var currentProgress = totalRowCount > 0 ? (int)(100 * currentRow / totalRowCount) : 0;
-
-                var reader = await agent.GetReaderRawAsync(GetSelectRowsStatement(table), null, ct)
-                    .ConfigureAwait(false);
-                try
+                long totalRowCount = 0;
+                foreach (var table in tables)
                 {
-                    currentRow = await CallInsertTableDataAsync(targetManager, table, reader, totalRowCount,
-                        currentRow, currentProgress, progress, ct)
+                    var count = await agent.FetchTableRawAsync(GetSelectRowCountStatement(table), null, ct)
                         .ConfigureAwait(false);
-                }
-                finally
-                {
-                    await reader.CloseAsync().ConfigureAwait(false);
+                    totalRowCount += count.Rows[0].GetInt64(0);
+                    if (CloneCanceled(progress, ct)) return;
                 }
 
-                if (currentRow < 0) return;
-            }
+                long currentRow = 0;
+                foreach (var table in tables)
+                {
+                    var currentProgress = totalRowCount > 0 ? (int)(100 * currentRow / totalRowCount) : 0;
+
+                    var reader = await agent.GetReaderRawAsync(GetSelectRowsStatement(table), null, ct)
+                        .ConfigureAwait(false);
+                    try
+                    {
+                        currentRow = await CallInsertTableDataAsync(targetManager, table, reader, totalRowCount,
+                            currentRow, currentProgress, progress, ct)
+                            .ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        await reader.CloseAsync().ConfigureAwait(false);
+                    }
+
+                    if (currentRow < 0) return;
+                }
+            }, ct).ConfigureAwait(false);
         }
 
         /// <summary>
