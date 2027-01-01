@@ -18,9 +18,13 @@ namespace A5Soft.DAL.SQLite
     /// </summary>
     /// <remarks>
     /// <para>File. Closed connections are kept in a pool for a few minutes, i.e. the database file stays open.
-    /// Dispose the agent before moving or replacing the file. A query creates an empty file if it does not exist,
+    /// Dispose the agent before moving or replacing the file; otherwise use one agent for the whole app (a singleton), because
+    /// it takes about 30 ms to open an encrypted file again. A query creates an empty file if it does not exist,
     /// i.e. a wrong path looks like missing tables; use <see cref="DatabaseExistsAsync"/> or
     /// <see cref="TestConnectionAsync"/> first.</para>
+    /// <para>Backup. Execute VACUUM INTO ?File by <see cref="AdoNetAgentBase.ExecuteCommandRawAsync"/>; the database can be in use
+    /// at the time. The copy contains everything, incl. the triggers, has the same password, and takes a fraction of the time
+    /// of <see cref="ISchemaManager.CloneDatabaseAsync"/>, which is meant for another engine.</para>
     /// <para>Encryption. The password is a part of the connection string, i.e. Password=... The cipher is always the
     /// default one of SQLite3 Multiple Ciphers, ChaCha20-Poly1305, there is no setting for another one. A file with any
     /// other cipher, e.g. AES or SQLCipher, cannot be opened even with the right password:
@@ -47,6 +51,8 @@ namespace A5Soft.DAL.SQLite
     /// locks the whole file for the other connections, incl. the one that fetches the lookups that are not cached within the transaction,
     /// i.e. "database is locked" after the timeout. For such transactions switch the file to the WAL mode once by
     /// PRAGMA journal_mode=WAL (not for a file on a network drive).</para>
+    /// <para>Threads. SQLite works on the thread of the caller in spite of await. Therefore the agent uses another thread if it is
+    /// called on a UI thread. Only the rows of a reader that you read yourself are read on your own thread.</para>
     /// </remarks>
     public class SqliteAgent : AdoNetAgentBase
     {
@@ -232,6 +238,10 @@ namespace A5Soft.DAL.SQLite
             // Performance. An insert with an autoincrement key is about 31 % faster (5.9 instead of 8.6 µs).
             return SQLitePCL.raw.sqlite3_last_insert_rowid(((SqliteConnection)command.Connection).Handle);
         }
+
+        /// <inheritdoc />
+        protected override async Task<DbDataReader> ExecuteReaderAsync(DbCommand command, CancellationToken ct)
+            => new SqliteValueReader((SqliteDataReader)await command.ExecuteReaderAsync(ct).ConfigureAwait(false));
 
         /// <inheritdoc />
         protected override SqlException ToSqlException(Exception exception, string statement)
@@ -427,6 +437,12 @@ namespace A5Soft.DAL.SQLite
 
         private async Task SetPasswordAsync(string password)
         {
+            if (IsUiThreadBlocked)
+            {
+                await Task.Run(() => SetPasswordAsync(password)).ConfigureAwait(false);
+                return;
+            }
+
             if (IsTransactionInProgress) throw new InvalidOperationException(
                 "Cannot change a password while a transaction is in progress.");
 

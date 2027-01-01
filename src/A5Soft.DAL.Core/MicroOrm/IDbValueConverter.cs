@@ -17,14 +17,14 @@
         /// <summary>
         /// Converts database value (type) to the property value (type).
         /// </summary>
-        /// <param name="value">value in the database</param>
+        /// <param name="value">value in the database; null for a NULL, if TDatabase can be null, otherwise a NULL is an error</param>
         /// <returns>property value for the database value</returns>
         TProperty Convert(TDatabase value);
 
         /// <summary>
         /// Converts property value (type) to the database value (type).
         /// </summary>
-        /// <param name="value">value of the property</param>
+        /// <param name="value">value of the property; null if the property is null</param>
         /// <returns>database value for the property value</returns>
         TDatabase Convert(TProperty value);
     }

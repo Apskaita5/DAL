@@ -48,8 +48,7 @@ namespace A5Soft.DAL.Core
         /// Creates a new database using DbSchema.
         /// </summary>
         /// <param name="dbSchema">a DbSchema to use for the new database</param>
-        /// <remarks>After creating a new database the <see cref="ISqlAgent.CurrentDatabase">CurrentDatabase</see>
-        /// property should be set to the new database name.</remarks>
+        /// <exception cref="Exception">The <see cref="ISqlAgent.CurrentDatabase"/> already exists.</exception>
         Task CreateDatabaseAsync(Schema dbSchema);
 
         /// <summary>
@@ -59,8 +58,9 @@ namespace A5Soft.DAL.Core
         /// - checks and fixed schema errors otherwise.
         /// </summary>
         /// <param name="dbSchema">a DbSchema to use for the database initialization</param>
-        /// <remarks>After creating a new database the <see cref="ISqlAgent.CurrentDatabase">CurrentDatabase</see>
-        /// property should be set to the new database name.</remarks>
+        /// <remarks>Everything that the schema does not describe is dropped together with its data, i.e. the schema should
+        /// contain the tables of all the plugins, the database should not contain any tables of other apps, and an older
+        /// version of the app should not use a newer database. Otherwise use <see cref="UpgradeDatabaseAsync"/>.</remarks>
         Task InitDatabaseAsync(Schema dbSchema);
 
         /// <summary>
@@ -94,8 +94,9 @@ namespace A5Soft.DAL.Core
         /// without any upgrades has version 0. Every change has to be made in both places.</para>
         /// <para>A database that is upgraded by code cannot be upgraded by <see cref="InitDatabaseAsync"/>, and vice versa.</para>
         /// <para>Not all the databases can roll back changes of the structure (e.g. MySql cannot). If an upgrade fails there,
-        /// a part of it remains. Therefore make a backup and keep the upgrades small. The app has to make sure that only one
-        /// instance upgrades the database at a time.</para>
+        /// a part of it remains. Therefore make a backup and keep the upgrades small.</para>
+        /// <para>If several instances of the app start at the same time, only one of them upgrades the database. The others wait
+        /// for it (MySql) or get an exception and do not change anything, i.e. have to be started again (SQLite).</para>
         /// </remarks>
         /// <exception cref="InvalidOperationException">The database is newer than the app, or it was not created by this
         /// method, or an upgrade does not match the actual structure.</exception>

@@ -26,7 +26,7 @@ namespace A5Soft.DAL.Core.DbSchema.Fluent
 
         /// <summary>
         /// Creates a table. Describe it as it is in this version, i.e. do not use the current description
-        /// of the table.
+        /// of the table. Create the tables that it references first.
         /// </summary>
         /// <param name="tableName">a name of the table</param>
         /// <param name="describe">describes the fields</param>
@@ -83,7 +83,9 @@ namespace A5Soft.DAL.Core.DbSchema.Fluent
         }
 
         /// <summary>
-        /// Adds a field. If it cannot be null, the existing rows get an empty value, e.g. 0 or an empty text.
+        /// Adds a field. If it cannot be null, the existing rows get an empty value, e.g. 0 or an empty text. Therefore a field
+        /// with a foreign key or a unique index has to be nullable; if necessary, set the values by <see cref="ExecuteSql"/>
+        /// and make it not nullable by <see cref="AlterField"/>.
         /// </summary>
         /// <param name="tableName">a name of the table</param>
         /// <param name="fieldName">a name of the field</param>
@@ -91,6 +93,11 @@ namespace A5Soft.DAL.Core.DbSchema.Fluent
         public UpgradeBuilder AddField(string tableName, string fieldName, Func<FieldTypeBuilder, FieldBuilder> describe)
         {
             var newField = DescribeField(tableName, fieldName, describe);
+            // the database only refuses it if the table has rows, i.e. most likely not until the upgrade of a customer
+            if (newField.NotNull && (newField.IndexType == IndexType.ForeignKey || newField.IndexType == IndexType.Unique))
+                throw new InvalidOperationException($"{tableName}.{fieldName}: a new field with a foreign key or a unique index"
+                    + " has to be Nullable, because all the existing rows get the same value. Set the values by ExecuteSql,"
+                    + " then use AlterField.");
 
             return Add((manager, schema, statements) =>
             {
@@ -104,7 +111,8 @@ namespace A5Soft.DAL.Core.DbSchema.Fluent
 
         /// <summary>
         /// Changes the type and the options of a field. Describe it completely, but without its index,
-        /// which stays as it is.
+        /// which stays as it is. If the existing values could be invalid, e.g. nulls in a field that cannot be null any more,
+        /// change them first by <see cref="ExecuteSql"/>, otherwise the upgrade fails for the databases that have them.
         /// </summary>
         /// <param name="tableName">a name of the table</param>
         /// <param name="fieldName">a name of the field</param>
@@ -125,6 +133,7 @@ namespace A5Soft.DAL.Core.DbSchema.Fluent
                 newField.RefField = field.RefField;
                 newField.OnDeleteForeignKey = field.OnDeleteForeignKey;
                 newField.OnUpdateForeignKey = field.OnUpdateForeignKey;
+                CheckErrors(newField.GetForeignKeyError(schema.Tables));
                 statements.AddRange(manager.GetAlterFieldStatements(table, field, newField));
                 table.Fields[table.Fields.IndexOf(field)] = newField;
             });
@@ -179,7 +188,8 @@ namespace A5Soft.DAL.Core.DbSchema.Fluent
             => AddIndex(tableName, fieldName, f => f.Index(indexName));
 
         /// <summary>
-        /// Adds a unique index to a field.
+        /// Adds a unique index to a field. The upgrade fails for the databases that have the same value twice; if it is possible,
+        /// change the values first by <see cref="ExecuteSql"/>.
         /// </summary>
         /// <param name="tableName">a name of the table</param>
         /// <param name="fieldName">a name of the field</param>
@@ -188,7 +198,8 @@ namespace A5Soft.DAL.Core.DbSchema.Fluent
             => AddIndex(tableName, fieldName, f => f.UniqueIndex(indexName));
 
         /// <summary>
-        /// Makes a foreign key of a field, see <see cref="FieldBuilder.ForeignKey"/>.
+        /// Makes a foreign key of a field, see <see cref="FieldBuilder.ForeignKey"/>. The upgrade fails for the databases that
+        /// have values without a referenced row; if it is possible, change them first by <see cref="ExecuteSql"/>.
         /// </summary>
         /// <param name="tableName">a name of the table</param>
         /// <param name="fieldName">a name of the field</param>
@@ -222,6 +233,8 @@ namespace A5Soft.DAL.Core.DbSchema.Fluent
 
         /// <summary>
         /// Executes a statement of the SQL dictionary, i.e. every engine has its own text. It cannot have parameters.
+        /// Do not add fields of the MySql types BIT, SET, YEAR or a spatial one, because the DAL does not know them, i.e.
+        /// could not read the structure for the next upgrade.
         /// </summary>
         /// <param name="token">a token of the statement</param>
         public UpgradeBuilder ExecuteSql(string token)
@@ -304,6 +317,8 @@ namespace A5Soft.DAL.Core.DbSchema.Fluent
         private static void CheckNewIndex(Schema schema, FieldSchema newField)
         {
             if (newField.IndexType == IndexType.None || newField.IndexType == IndexType.Primary) return;
+
+            CheckErrors(newField.GetForeignKeyError(schema.Tables));
 
             if (schema.Tables.SelectMany(t => t.Fields).Any(f => f != newField && f.IndexType != IndexType.None
                 && f.IndexType != IndexType.Primary && f.IndexName.EqualsByConvention(newField.IndexName)))

@@ -52,6 +52,14 @@ namespace A5Soft.DAL.Core
         protected abstract Task<long> ExecuteInsertCommandAsync(DbCommand command);
 
         /// <summary>
+        /// Executes a query. Override it if the reader of the ADO.NET provider is slow.
+        /// </summary>
+        /// <param name="command">a command to execute</param>
+        /// <param name="ct">a cancellation token</param>
+        protected virtual Task<DbDataReader> ExecuteReaderAsync(DbCommand command, CancellationToken ct)
+            => command.ExecuteReaderAsync(ct);
+
+        /// <summary>
         /// Converts an exception of the ADO.NET provider, sets its <see cref="SqlException.Kind"/>.
         /// Should return null for all the other exceptions and a <see cref="SqlTransientException"/>
         /// for the temporary problems, incl. a lost connection.
@@ -143,6 +151,7 @@ namespace A5Soft.DAL.Core
         /// <inheritdoc />
         protected override async Task<object> TransactionBeginAsync(CancellationToken cancellationToken)
         {
+            if (IsUiThreadBlocked) return await Task.Run(() => TransactionBeginAsync(cancellationToken)).ConfigureAwait(false);
             var connection = await OpenMonitoredAsync(cancellationToken)
                 .ConfigureAwait(false);
             try
@@ -206,6 +215,7 @@ namespace A5Soft.DAL.Core
 
         private async Task<bool> CommitAsync(DbTransaction transaction)
         {
+            if (IsUiThreadBlocked) return await Task.Run(() => CommitAsync(transaction)).ConfigureAwait(false);
             try
             {
                 await transaction.CommitAsync()
@@ -233,6 +243,8 @@ namespace A5Soft.DAL.Core
             catch (Exception rollbackEx)
             {
                 var actualRollbackEx = ToSqlException(rollbackEx, string.Empty) ?? rollbackEx;
+                // the server rolls back by itself
+                if ((actualRollbackEx as SqlException)?.Kind == SqlErrorKind.ConnectionLost) return ex;
                 return (ex as SqlException)?.GetRollbackException(actualRollbackEx)
                     ?? SqlException.GetRollbackException(ex, actualRollbackEx);
             }
@@ -319,6 +331,9 @@ namespace A5Soft.DAL.Core
         {
             if (sqlQuery.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(sqlQuery));
 
+            if (IsUiThreadBlocked) return await Task.Run(() => GetReaderRawAsync(sqlQuery, parameters, cancellationToken))
+                .ConfigureAwait(false);
+
             var started = QueryStarted();
             var transaction = GetActiveTransaction();
             var connection = transaction?.Connection ??
@@ -330,7 +345,7 @@ namespace A5Soft.DAL.Core
             try
             {
                 command = CreateCommand(connection, transaction, sqlQuery, parameters);
-                var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+                var reader = await ExecuteReaderAsync(command, cancellationToken).ConfigureAwait(false);
                 success = true;
                 _health?.QueryFinished(sqlQuery, started);
                 return new AdoNetDataReader(reader, command, connection, null != transaction, this, parameters);
@@ -391,7 +406,7 @@ namespace A5Soft.DAL.Core
         }
 
         /// <inheritdoc />
-        /// <remarks>Not limited by <see cref="QueryTimeOut"/>.</remarks>
+        /// <remarks>Not limited by <see cref="QueryTimeOut"/>, except for the time that SQLite waits for a lock.</remarks>
         public override async Task ExecuteCommandBatchAsync(string[] statements)
         {
             if (null == statements || statements.All(s => s.IsNullOrWhiteSpace()))
@@ -399,24 +414,42 @@ namespace A5Soft.DAL.Core
             if (IsTransactionInProgress) throw new InvalidOperationException(
                 "Cannot execute a batch while a transaction is in progress.");
 
-            _ = await SaveAsync(UseConnectionAsync(async (connection, transaction) =>
+            var executed = 0;
+            try
             {
-                foreach (var statement in statements.Where(s => !s.IsNullOrWhiteSpace()))
+                _ = await SaveAsync(UseConnectionAsync(async (connection, transaction) =>
                 {
-                    _ = await ExecuteAsync(connection, transaction, statement, null, command =>
+                    foreach (var statement in statements.Where(s => !s.IsNullOrWhiteSpace()))
                     {
-                        // e.g. a change of a large table; an interrupted batch would stay half done
-                        command.CommandTimeout = ToSeconds(0);
-                        return command.ExecuteNonQueryAsync();
-                    }).ConfigureAwait(false);
-                }
-                return true;
-            }, default)).ConfigureAwait(false);
+                        _ = await ExecuteAsync(connection, transaction, statement, null, command =>
+                        {
+                            // e.g. a change of a large table; an interrupted batch would stay half done;
+                            // for a file it is only the time to wait for a lock, i.e. a batch could wait for its own app forever
+                            if (!IsFileBased) command.CommandTimeout = ToSeconds(0);
+                            return command.ExecuteNonQueryAsync();
+                        }).ConfigureAwait(false);
+                        executed += 1;
+                    }
+                    return true;
+                }, default)).ConfigureAwait(false);
+            }
+            // the previous statements are saved, i.e. the same batch cannot be executed again
+            catch (SqlTransientException ex) when (executed > 0)
+            {
+                throw new SqlException($"The batch has failed after {executed} statement(s), which stay saved. {ex.Message}",
+                    ex.Code, ex.Statement, ex.InnerException, ex.Kind);
+            }
         }
 
         #endregion
 
         #region Helper Methods
+
+        /// <summary>
+        /// Gets a value indicating whether the current thread is a UI thread that would freeze, because SQLite works on the thread
+        /// of the caller in spite of await. Then a method starts itself again on another thread, where the value is false.
+        /// </summary>
+        protected bool IsUiThreadBlocked => IsFileBased && null != SynchronizationContext.Current;
 
         /// <summary>
         /// Creates a command with all the parameters and <see cref="QueryTimeOut"/>.
@@ -533,6 +566,7 @@ namespace A5Soft.DAL.Core
 
         private async Task<T> UseConnectionAsync<T>(Func<DbConnection, DbTransaction, Task<T>> method, CancellationToken ct)
         {
+            if (IsUiThreadBlocked) return await Task.Run(() => UseConnectionAsync(method, ct)).ConfigureAwait(false);
             var transaction = GetActiveTransaction();
             if (null != transaction) return await method(transaction.Connection, transaction).ConfigureAwait(false);
 
@@ -596,9 +630,9 @@ namespace A5Soft.DAL.Core
             }
         }
 
-        private static async Task<LightDataTable> ReadTableAsync(DbCommand command, CancellationToken ct)
+        private async Task<LightDataTable> ReadTableAsync(DbCommand command, CancellationToken ct)
         {
-            using (var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false))
+            using (var reader = await ExecuteReaderAsync(command, ct).ConfigureAwait(false))
             {
                 return await LightDataTable.CreateAsync(reader, ct).ConfigureAwait(false);
             }

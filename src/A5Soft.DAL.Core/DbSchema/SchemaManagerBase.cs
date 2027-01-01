@@ -36,8 +36,8 @@ namespace A5Soft.DAL.Core.DbSchema
             _agent = agent ?? throw new ArgumentNullException(nameof(agent));
 
             if (!_agent.SqlImplementationId.EqualsByConvention(SqlImplementationId))
-                throw new ArgumentException($"Sql agent implemention id '{_agent.SqlImplementationId}'" +
-                    $" does not match Orm service implementation id '{SqlImplementationId}'.", nameof(agent));
+                throw new ArgumentException($"Sql agent implementation id '{_agent.SqlImplementationId}'" +
+                    $" does not match schema manager implementation id '{SqlImplementationId}'.", nameof(agent));
 
             if (_agent.CurrentDatabase.IsNullOrWhiteSpace()) throw new ArgumentException(
                 "SqlAgent has no database assigned.", nameof(agent));
@@ -202,8 +202,13 @@ namespace A5Soft.DAL.Core.DbSchema
             var createVersionTable = GetCreateTableStatements(versionTable);
 
             if (!await Agent.DatabaseExistsAsync(cancellationToken).ConfigureAwait(false))
-                await CreateDatabaseAsync(new Schema { Tables = { versionTable } }).ConfigureAwait(false);
-            else if (await Agent.DatabaseEmptyAsync(cancellationToken).ConfigureAwait(false))
+                await CreateDatabaseAsync(new Schema { Tables = { versionTable } })
+                    .ConfigureAwait(false);
+
+            // several instances of the app could start at the same time, and an upgrade should not be executed twice
+            using var upgradeLock = await LockUpgradesAsync(cancellationToken).ConfigureAwait(false);
+
+            if (await Agent.DatabaseEmptyAsync(cancellationToken).ConfigureAwait(false))
                 await ExecuteUpgradeAsync(createVersionTable.ToArray()).ConfigureAwait(false);
 
             var version = await GetDatabaseVersionAsync(app, cancellationToken).ConfigureAwait(false);
@@ -241,6 +246,8 @@ namespace A5Soft.DAL.Core.DbSchema
             if (Agent.IsTransactionInProgress) throw new InvalidOperationException(
                 "Cannot downgrade a database while a transaction is in progress.");
 
+            using var upgradeLock = await LockUpgradesAsync(cancellationToken).ConfigureAwait(false);
+
             var version = await GetDatabaseVersionAsync(app, cancellationToken)
                 .ConfigureAwait(false)
                 ?? throw new InvalidOperationException($"The database does not have a version of {app}.");
@@ -273,6 +280,9 @@ namespace A5Soft.DAL.Core.DbSchema
                 .ConfigureAwait(false);
             var existing = schema.Tables.FirstOrDefault(n => actualSchema.Tables.Any(a => a.Name.EqualsByConvention(n.Name)));
             if (null != existing) throw new InvalidOperationException($"Table {existing.Name} of {app} already exists.");
+            var foreignKeyErrors = schema.GetForeignKeyErrors(actualSchema.Tables);
+            if (foreignKeyErrors.Count > 0) throw new ArgumentException(
+                string.Join(Environment.NewLine, foreignKeyErrors), nameof(schema));
 
             var statements = schema.GetTablesInCreateOrder()
                 .SelectMany(GetCreateTableStatements)
@@ -366,6 +376,15 @@ namespace A5Soft.DAL.Core.DbSchema
 
         private NotSupportedException UpgradesNotSupported() => new NotSupportedException(
             $"{GetType().Name} does not support upgrades by code.");
+
+        /// <summary>
+        /// Waits until no other instance of the app upgrades the database. Should be overridden if the database cannot execute
+        /// the statements of one version in one transaction.
+        /// </summary>
+        /// <param name="cancellationToken">a cancellation token (if any)</param>
+        /// <returns>a lock to dispose after the upgrade; null if there is none</returns>
+        protected virtual Task<IDisposable> LockUpgradesAsync(CancellationToken cancellationToken)
+            => Task.FromResult<IDisposable>(null);
 
         /// <summary>
         /// Gets a query that returns the version of an app, i.e. one column and no rows if the app does not have a version yet.
@@ -723,44 +742,6 @@ namespace A5Soft.DAL.Core.DbSchema
 
             return $"INSERT INTO {Agent.QuoteName(table.Name)}({string.Join(", ", table.Fields.Select(f => Agent.QuoteName(f.Name)))})"
                 + $" VALUES{string.Join(", ", rows)}";
-        }
-
-        private static readonly string[] ParamLetters = new string[]{"A", "B", "C", "D", "E",
-            "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "Q", "P", "R", "S", "T", "U", "V", "Z", "W"};
-        private static List<string> _paramDictionary = null;
-
-        /// <summary>
-        /// Gets a parameter name for a parameter at the index (position) specified.
-        /// </summary>
-        /// <param name="index">the zero based index (position) of the parameter</param>
-        /// <remarks>Infrastructure for insert statement generation.</remarks>
-        protected static string GetParameterName(int index)
-        {
-            if (index < 0 || index + 1 > 400)
-                throw new IndexOutOfRangeException();
-
-            if (null == _paramDictionary)
-            {
-                // assigned when it is complete, because other threads could already be reading it
-                var names = new List<string>();
-                for (int i = 1; i <= 400; i++)
-                {
-                    names.Add(ParamLetters[(int)Math.Ceiling((i / 24.0) - 1)]
-                        + ParamLetters[i - (int)(Math.Ceiling((i / 24.0) - 1) * 24 + 1)]);
-                }
-                names.Remove("AS");
-                names.Remove("BY");
-                names.Remove("IF");
-                names.Remove("IN");
-                names.Remove("IS");
-                names.Remove("ON");
-                names.Remove("OR");
-                names.Remove("TO");
-
-                _paramDictionary = names;
-            }
-
-            return _paramDictionary[index];
         }
 
         #endregion

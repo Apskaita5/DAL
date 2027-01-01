@@ -36,7 +36,7 @@ namespace A5Soft.DAL.Core
         /// <summary>
         /// Gets a value that indicates whether the collection is read-only. (implements ICollection)
         /// </summary>
-        /// <returns>Returns false if the parent table contains any row, otherwise returns true.</returns>
+        /// <returns>Returns true if the parent table contains any row, otherwise returns false.</returns>
         /// <remarks>Implements ICollection.</remarks>
         public bool IsReadOnly
         {

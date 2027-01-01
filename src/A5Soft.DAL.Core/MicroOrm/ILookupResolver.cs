@@ -25,6 +25,8 @@ namespace A5Soft.DAL.Core.MicroOrm
     /// <para>The fetches do not take part in the current transaction, i.e. they only see committed data. Clear the cache
     /// after the transaction is committed, not within it, and do not let a fetch that has started before that cache
     /// its old list. An object with a new lookup can only be loaded after that.</para>
+    /// <para>The ORM does not pass the cancellation token of its caller, because a list is fetched for everybody who waits
+    /// for it.</para>
     /// </remarks>
     public interface ILookupResolver
     {

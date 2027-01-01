@@ -136,7 +136,7 @@ namespace A5Soft.DAL.MySql
 
             // the connector does not convert some of these; otherwise they are the inner exceptions without an error code
             if (IsConnectionLost(exception) || (ex?.ErrorCode == MySqlErrorCode.None && IsConnectionLost(ex.InnerException))
-                || ex?.ErrorCode == MySqlErrorCode.ServerShutdown)
+                || ex?.ErrorCode == MySqlErrorCode.ServerShutdown || ex?.ErrorCode == MySqlErrorCode.ClientInteractionTimeout)
                 return new SqlTransientException($"The connection to the MySql server is lost. {exception.Message}",
                     ex?.Number ?? 0, statement, exception, SqlErrorKind.ConnectionLost, TimeSpan.FromSeconds(10));
 
@@ -157,6 +157,7 @@ namespace A5Soft.DAL.MySql
                 case MySqlErrorCode.RowIsReferenced2:
                     return new SqlException(message, ex.Number, statement, ex, SqlErrorKind.ForeignKey);
                 case MySqlErrorCode.CommandTimeoutExpired:
+                case MySqlErrorCode.QueryTimeout:   // the limit of the server, i.e. max_execution_time
                     return new SqlException(message, ex.Number, statement, ex, SqlErrorKind.Timeout);
                 case MySqlErrorCode.LockDeadlock:
                     return new SqlTransientException(message, ex.Number, statement, ex,
@@ -167,6 +168,8 @@ namespace A5Soft.DAL.MySql
                         SqlErrorKind.Locked, TimeSpan.FromSeconds(10));
                 case MySqlErrorCode.ConnectionCountError:
                 case MySqlErrorCode.TooManyUserConnections:
+                // the limit of the account; the same code is used for its other limits, e.g. of queries per hour
+                case MySqlErrorCode.UserLimitReached when ex.Message.Contains("connections"):
                     return new SqlTransientException(message, ex.Number, statement, ex,
                         SqlErrorKind.ConnectionFailed, TimeSpan.FromSeconds(30));
                 case MySqlErrorCode.AccessDenied:
@@ -186,7 +189,7 @@ namespace A5Soft.DAL.MySql
 
         /// <inheritdoc />
         protected override bool IsTransactionAborted(SqlException exception)
-            => exception.Code == (int)MySqlErrorCode.LockDeadlock;
+            => exception.Kind == SqlErrorKind.Deadlock || exception.Kind == SqlErrorKind.ConnectionLost;
 
         /// <inheritdoc />
         protected override bool IsServerTrouble(Exception exception)
@@ -194,6 +197,7 @@ namespace A5Soft.DAL.MySql
             switch ((exception as MySqlException)?.ErrorCode)
             {
                 case MySqlErrorCode.CommandTimeoutExpired:
+                case MySqlErrorCode.QueryTimeout:
                 case MySqlErrorCode.LockWaitTimeout:
                 case MySqlErrorCode.LockDeadlock:
                 case MySqlErrorCode.DiskFull:
@@ -264,6 +268,42 @@ namespace A5Soft.DAL.MySql
         /// </summary>
         internal MySqlAgent GetServerAgent()
             => new MySqlAgent(BaseConnectionString, string.Empty, null) { QueryTimeOut = QueryTimeOut };
+
+        /// <summary>
+        /// Closes the idle connections to the database. Every database has its own pool, which would keep them for minutes.
+        /// </summary>
+        internal async Task ClearPoolAsync()
+        {
+            using (var connection = new MySqlConnection(_connectionString))
+                await MySqlConnection.ClearPoolAsync(connection)
+                    .ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Waits until no other instance of the app upgrades the database, and locks the upgrades until the result is disposed.
+        /// </summary>
+        internal async Task<IDisposable> LockUpgradesAsync(CancellationToken cancellationToken)
+        {
+            // the lock belongs to the connection, i.e. it is released even if the app crashes; a connection of the pool
+            // would keep it after it is closed
+            var result = new MySqlConnection(new MySqlConnectionStringBuilder(BaseConnectionString)
+            { Database = CurrentDatabase.Trim(), Pooling = false }.ConnectionString);
+            try
+            {
+                await result.OpenAsync(cancellationToken).ConfigureAwait(false);
+                // waits for a day, because a change of a large table could take hours
+                using (var command = new MySqlCommand("DO GET_LOCK(SHA1(CONCAT('upgrade ', DATABASE())), 86400)", result)
+                { CommandTimeout = 0 })
+                    await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                return result;
+            }
+            catch (Exception ex)
+            {
+                await CloseAsync(result).ConfigureAwait(false);
+                if (ex is MySqlException) throw ToSqlException(ex, "GET_LOCK");
+                throw;
+            }
+        }
 
         private void CheckDatabaseSet()
         {

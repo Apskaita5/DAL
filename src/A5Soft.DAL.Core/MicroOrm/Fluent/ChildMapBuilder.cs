@@ -26,7 +26,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Fluent
 
 
         /// <summary>
-        /// Saves the child with its parent.
+        /// Saves the child with its parent. If the property is set to null or to another child, delete the old one yourself,
+        /// see the remarks of <see cref="ChildMap{TParent, TChild}"/>.
         /// </summary>
         /// <param name="isNew">a method to get a value indicating whether the child is new</param>
         public ChildMapBuilder<T, TChild> SavedWithParent(Func<TChild, bool> isNew)

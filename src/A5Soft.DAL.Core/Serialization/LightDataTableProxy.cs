@@ -5,11 +5,11 @@ using System.Runtime.Serialization;
 namespace A5Soft.DAL.Core.Serialization
 {
     /// <summary>
-    /// A data proxy class used to serialize LightDataTable.
+    /// A data proxy class used to serialize LightDataTable. Public, because otherwise XmlSerializer could not use it.
     /// </summary>
     [Serializable]
     [DataContract(Name = "tableData", Namespace = "")]
-    internal sealed class LightDataTableProxy
+    public sealed class LightDataTableProxy
     {
         [DataMember(Name = "name", Order = 0, EmitDefaultValue = false)]
         public string TableName { get; set; }

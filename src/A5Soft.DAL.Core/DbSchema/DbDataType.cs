@@ -35,10 +35,18 @@
         Text,
         TextMedium,
         TextLong,
+        /// <summary>
+        /// Cannot be a key or have an index in MySql. For a Guid use <see cref="BlobGuid"/>.
+        /// </summary>
         BlobTiny,
         Blob,
         BlobMedium,
         BlobLong,
-        Enum
+        Enum,
+        /// <summary>
+        /// A Guid if <see cref="ISqlAgent.GuidStoredAsBlob"/> is set, i.e. BINARY(16) in MySql. Otherwise use
+        /// <see cref="Char"/> with the length 32.
+        /// </summary>
+        BlobGuid
     }
 }

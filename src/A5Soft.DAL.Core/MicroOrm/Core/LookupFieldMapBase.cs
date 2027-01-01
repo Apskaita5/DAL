@@ -45,7 +45,15 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
         internal override SqlParam GetParam(TEntity instance)
         {
-            return SqlParam.Create(DbFieldName, CheckId(_idGetter(instance)));
+            try
+            {
+                return SqlParam.Create(DbFieldName, CheckId(_idGetter(instance)));
+            }
+            catch (NullReferenceException ex)
+            {
+                throw new InvalidOperationException($"Failed to get {typeof(TEntity).Name}.{PropName} from its map, because"
+                    + " something in the getter is null. Use e.g. x.Client?.Id instead of x.Client.Id.", ex);
+            }
         }
 
         internal override async Task SetValueAsync(TEntity instance, LightDataRow row, OrmServiceLookupResolver resolver)
@@ -66,6 +74,8 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
         private async Task<TLookup> FetchExistingLookupAsync(TId id, OrmServiceLookupResolver resolver)
         {
+            if (null == resolver) throw new ArgumentNullException(nameof(resolver));
+
             var result = await FetchLookupAsync(id, resolver)
                 .ConfigureAwait(false);
 

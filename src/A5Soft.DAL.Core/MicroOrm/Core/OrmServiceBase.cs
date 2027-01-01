@@ -631,6 +631,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             if (null == instance) throw new ArgumentNullException(nameof(instance));
 
             var map = GetEntityMap<T>();
+            map.CheckUpdateScope(scope);
 
             map.SetAuditFieldsForUpdate(instance, userId);
 
@@ -801,6 +802,55 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
                 .Select(f => $"{GetName(f.DbFieldName)} AS {GetAlias(f.PropName)}");
 
             return $"SELECT {string.Join(", ", fields)} FROM {GetName(map.TableName)}";
+        }
+
+        #endregion
+
+        #region Check Of The Maps
+
+        /// <inheritdoc cref="IOrmService.CheckMapsAsync"/>
+        public async Task CheckMapsAsync(CancellationToken cancellationToken = default)
+        {
+            var checkMap = typeof(OrmServiceBase).GetMethod(nameof(CheckMapAsync), BindingFlags.Instance | BindingFlags.NonPublic);
+            var errors = new List<Exception>();
+
+            foreach (var entityType in _customPocoMaps?.Keys ?? Enumerable.Empty<Type>())
+            {
+                try
+                {
+                    await ((Task)checkMap.MakeGenericMethod(entityType).Invoke(this, new object[] { cancellationToken }))
+                        .ConfigureAwait(false);
+                }
+                catch (Exception ex) when (!(ex is OperationCanceledException))
+                {
+                    errors.Add(new InvalidOperationException($"{entityType.FullName}: {ex.Message}", ex));
+                }
+            }
+
+            if (errors.Count > 0) throw new AggregateException("There are mistakes in the maps.", errors);
+        }
+
+        private async Task CheckMapAsync<T>(CancellationToken ct) where T : class
+        {
+            var map = GetOrCreateMap<T>();
+
+            var tokens = new[] { map.FetchQueryToken, map.FetchByParentIdQueryToken, map.FetchAllQueryToken, map.InitQueryToken }
+                .Where(t => !t.IsNullOrWhiteSpace()).ToList();
+            foreach (var token in tokens) _ = Agent.GetSqlQuery(token);
+
+            if (map.IsQueryResult || map.TableName.IsNullOrWhiteSpace()) return;
+
+            var fields = map.GetFieldsForInsert()
+                .Concat(map.GetFieldsForUpdate(null))
+                .Append(map.PrimaryKeyFieldName);
+            if (!map.ParentIdFieldName.IsNullOrWhiteSpace()) fields = fields.Append(map.ParentIdFieldName);
+
+            // the fields that are only loaded could belong to another table in a custom query
+            if (tokens.Count < 1) fields = fields.Concat(map.GetFieldsForSelect()
+                .Select(f => f.DbFieldName));
+
+            await Agent.FetchTableRawAsync($"SELECT {string.Join(", ", fields.Distinct().Select(GetName))}"
+                + $" FROM {GetName(map.TableName)} WHERE 1 = 0", null, ct).ConfigureAwait(false);
         }
 
         #endregion

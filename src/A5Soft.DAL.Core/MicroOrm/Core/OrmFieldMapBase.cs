@@ -9,8 +9,6 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
     /// <typeparam name="T">a type of the business object that the field belongs to</typeparam>
     public abstract class OrmFieldMapBase<T> where T : class
     {
-        protected OrmFieldMapBase() { }
-
         /// <summary>
         /// create a new description how a business object property (field) is persisted in a database;
         /// </summary>
@@ -88,6 +86,23 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// </summary>
         /// <param name="instance">an instance of business object to get a value parameter for</param>
         internal abstract SqlParam GetParam(T instance);
+
+        /// <summary>
+        /// Gets a parameter to save the value of the property.
+        /// </summary>
+        /// <param name="instance">an instance of business object to get a value parameter for</param>
+        internal SqlParam GetParamToSave(T instance)
+        {
+            try
+            {
+                return CheckRequired(GetParam(instance));
+            }
+            catch (NullReferenceException ex)
+            {
+                throw new InvalidOperationException($"Failed to get {typeof(T).Name}.{PropName} from its map, because something"
+                    + " in the getter is null. Use e.g. x.Address?.City instead of x.Address.City.", ex);
+            }
+        }
 
         /// <summary>
         /// Gets a parameter for a new value of the property.

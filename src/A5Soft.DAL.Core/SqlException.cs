@@ -51,13 +51,14 @@ namespace A5Soft.DAL.Core
 
         public SqlException GetRollbackException(Exception rollbackException)
         {
-            var message = $"WARNING!!! Failed to rollback a transaction, data my be corrupted!\r\nOriginal Exception:\r\n{Message}\r\nRollback exception:\r\n{rollbackException?.Message}";
+            var message = $"WARNING!!! Failed to rollback a transaction, data may be corrupted!\r\n" +
+                $"Original Exception:\r\n{Message}\r\nRollback exception:\r\n{rollbackException?.Message}";
             return new SqlException(message, Code, Statement, InnerException, Kind, rollbackException);
         }
 
         public static SqlException GetRollbackException(Exception primaryException, Exception rollbackException)
         {
-            var message = $"WARNING!!! Failed to rollback a transaction, data my be corrupted!\r\n" +
+            var message = $"WARNING!!! Failed to rollback a transaction, data may be corrupted!\r\n" +
                 $"Original Exception:\r\n{(primaryException?.Message ?? "[null]")}\r\n" +
                 $"Rollback exception:\r\n{(rollbackException?.Message ?? "[null]")}";
             return new SqlException(message, 0, string.Empty, primaryException, rollbackException);

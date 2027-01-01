@@ -121,11 +121,13 @@ namespace A5Soft.DAL.MySql
         /// <summary>
         /// Drops (deletes) the database specified.
         /// </summary>
-        public override Task DropDatabaseAsync()
+        public override async Task DropDatabaseAsync()
         {
             CheckNoTransaction("drop a database");
 
-            return Agent.ExecuteCommandRawAsync($"DROP DATABASE `{Agent.CurrentDatabase.Trim()}`;", null);
+            await Agent.ExecuteCommandRawAsync($"DROP DATABASE `{Agent.CurrentDatabase.Trim()}`;", null)
+                .ConfigureAwait(false);
+            await ((MySqlAgent)Agent).ClearPoolAsync().ConfigureAwait(false);
         }
 
         private Task CreateTablesAsync(Schema schema)
@@ -306,6 +308,8 @@ namespace A5Soft.DAL.MySql
             switch (nativeType.Split('(', ' ')[0].ToLowerInvariant())
             {
                 case "blob": return DbDataType.Blob;
+                case "binary": return nativeType == "binary(16)" ? DbDataType.BlobGuid : DbDataType.BlobTiny;
+                case "varbinary": return nativeType == "varbinary(255)" ? DbDataType.BlobTiny : DbDataType.Blob;
                 case "longblob": return DbDataType.BlobLong;
                 case "mediumblob": return DbDataType.BlobMedium;
                 case "tinyblob": return DbDataType.BlobTiny;
@@ -322,6 +326,7 @@ namespace A5Soft.DAL.MySql
                 case "smallint": return DbDataType.IntegerSmall;
                 case "tinyint": return DbDataType.IntegerTiny;
                 case "text": return DbDataType.Text;
+                case "json":
                 case "longtext": return DbDataType.TextLong;
                 case "mediumtext": return DbDataType.TextMedium;
                 case "time": return DbDataType.Time;
@@ -460,6 +465,10 @@ namespace A5Soft.DAL.MySql
         #region Statements
 
         /// <inheritdoc />
+        protected override Task<IDisposable> LockUpgradesAsync(CancellationToken cancellationToken)
+            => ((MySqlAgent)Agent).LockUpgradesAsync(cancellationToken);
+
+        /// <inheritdoc />
         protected override List<string> GetCreateTableStatements(TableSchema table)
         {
             var lines = table.Fields.Select(f => GetFieldDefinition(f, IsPrimaryKey(f)))
@@ -593,7 +602,9 @@ namespace A5Soft.DAL.MySql
                 case DbDataType.Text: return "TEXT";
                 case DbDataType.TextMedium: return "MEDIUMTEXT";
                 case DbDataType.TextLong: return "LONGTEXT";
-                case DbDataType.BlobTiny: return "TINYBLOB";
+                case DbDataType.BlobGuid: return "BINARY(16)";
+                // the same length as TINYBLOB, but it can have an index
+                case DbDataType.BlobTiny: return "VARBINARY(255)";
                 case DbDataType.Blob: return "BLOB";
                 case DbDataType.BlobMedium: return "MEDIUMBLOB";
                 case DbDataType.BlobLong: return "LONGBLOB";

@@ -2,22 +2,38 @@
 
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
-    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-    <Company></Company>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- members and parameters without a description -->
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <Version>2.0.0</Version>
     <Authors>Marius Dagys</Authors>
-    <Description>Common infrastructure and interfaces for simple ORM for use in my apps in order to avoid external dependencies.</Description>
-    <Copyright>© Marius Dagys 2021</Copyright>
-    <PackageProjectUrl>https://github.com/Apskaita5/DAL</PackageProjectUrl>
+    <Copyright>© Marius Dagys 2021-2026</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageTags>orm</PackageTags>
+    <PackageProjectUrl>https://github.com/Apskaita5/DAL</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Apskaita5/DAL.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>PACKAGE.md</PackageReadmeFile>
+    <PackageReleaseNotes>Update all the A5Soft.DAL packages together, 1.0.0 and 2.0.0 cannot be mixed. ISqlAgent.UseTransactionPerInstance is removed. SQLite uses Microsoft.Data.Sqlite instead of System.Data.SQLite. New: fluent maps and schemas, database upgrades by code, encryption of SQLite databases, health monitoring, kinds of SQL errors.</PackageReleaseNotes>
+    <Description>A small micro ORM and SQL layer without other dependencies: maps, transactions, SQL dictionary, database schema and upgrades. Needs a package for the database: A5Soft.DAL.MySql or A5Soft.DAL.SQLite.</Description>
+    <PackageTags>orm micro-orm sql database schema migrations</PackageTags>
+  </PropertyGroup>
+
+  <!-- Symbols for debugging. The source code is found on GitHub by the commit (needs .NET SDK 8 or later). -->
+  <PropertyGroup>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
   </PropertyGroup>
 
   <ItemGroup>
-    <None Include="..\.editorconfig" Link=".editorconfig" />
+    <None Include="..\PACKAGE.md" Pack="true" PackagePath="\" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Properties\" />
+    <None Include="..\.editorconfig" Link=".editorconfig" />
   </ItemGroup>
 
 </Project>

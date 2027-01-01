@@ -17,7 +17,7 @@ namespace A5Soft.DAL.Core
         public HealthCheckResult(bool isPoorPerformance = false, string details = null)
         {
             HealthStatus = isPoorPerformance ? HealthCheckState.PoorPerformance : HealthCheckState.Ok;
-            Details = details;
+            Details = details ?? string.Empty;
             Exception = null;
         }
 
@@ -31,7 +31,7 @@ namespace A5Soft.DAL.Core
 
             HealthStatus = HealthCheckState.Failed;
             Exception = ex;
-            Details = null;
+            Details = ex.Message;
         }
 
         /// <summary>
@@ -43,7 +43,7 @@ namespace A5Soft.DAL.Core
         public HealthCheckResult(HealthCheckState healthStatus, string details, Exception exception = null)
         {
             HealthStatus = healthStatus;
-            Details = details;
+            Details = details ?? string.Empty;
             Exception = exception;
         }
 
@@ -59,7 +59,8 @@ namespace A5Soft.DAL.Core
         public Exception Exception { get; }
 
         /// <summary>
-        /// Details for the health check results.
+        /// Details for the health check results; never null,
+        /// the message of the <see cref="Exception"/> if the check has failed.
         /// </summary>
         public string Details { get; }
     }

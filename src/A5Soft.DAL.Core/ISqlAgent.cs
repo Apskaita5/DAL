@@ -78,7 +78,7 @@ namespace A5Soft.DAL.Core
         bool BooleanStoredAsTinyInt { get; set; }
 
         /// <summary>
-        /// Gets or sets whether a Guid type is stored as Blob (Binary(16) on mysql).
+        /// Gets or sets whether a Guid type is stored as Blob (Binary(16) on mysql), see <see cref="DbSchema.DbDataType.BlobGuid"/>.
         /// Otherwise, Guid is stored as CHAR(32).
         /// </summary>
         bool GuidStoredAsBlob { get; set; }
@@ -233,6 +233,8 @@ namespace A5Soft.DAL.Core
         /// at once, i.e. it cannot be rolled back any more.</para>
         /// <para>Never save the same instance of a business object again after a failed save, see <see cref="IOrmService"/>.
         /// To retry, e.g. after a deadlock, make a copy before the first attempt and pass the copy to the next one.</para>
+        /// <para>Never block a UI thread by Wait() or Result: the method continues on the thread of the caller, i.e. both would
+        /// wait forever. The same goes for everything that uses a transaction, e.g. saving an object with children.</para>
         /// </remarks>
         Task ExecuteInTransactionAsync(Func<Task> method, CancellationToken cancellationToken = default);
 
@@ -381,7 +383,8 @@ namespace A5Soft.DAL.Core
         /// </summary>
         /// <param name="statements">a collection of the SQL statements to execute in batch</param>
         /// <remarks>Used when modifying databases and in other cases when transactions are not supported
-        /// in order to reuse a connection.</remarks>
+        /// in order to reuse a connection. If a statement fails, the previous ones stay saved, i.e. it is only
+        /// a <see cref="SqlTransientException"/> if nothing was saved yet.</remarks>
         Task ExecuteCommandBatchAsync(string[] statements);
 
         #endregion

@@ -29,6 +29,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         private readonly OrmFieldMapBase<T>[] _initFields;
         private readonly OrmLookupFieldMapBase<T>[] _readLookupFields;
         private readonly OrmLookupFieldMapBase<T>[] _initLookupFields;
+        private readonly int[] _updateScopes;
         private readonly FieldMapInsertedAt<T> _insertedAt;
         private readonly FieldMapInsertedBy<T> _insertedBy;
         private readonly FieldMapUpdatedAt<T> _updatedAt;
@@ -93,20 +94,26 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             _readLookupFields = _lookupFields.Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Read)).ToArray();
             _initLookupFields = _lookupFields.Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Init)).ToArray();
 
-            // e.g. a copied map with the nameof of another property would silently load the value of the other column
-            var copied = _readFields.Select(f => (f.Alias, f.DbFieldName))
-                .Concat(_readLookupFields.Select(f => (f.Alias, f.DbFieldName)))
-                .Append((Alias: _identity.PrimaryKeyPropName, DbFieldName: _identity.PrimaryKeyFieldName))
-                .Where(f => !f.DbFieldName.IsNullOrWhiteSpace())
-                .GroupBy(f => f.Alias, f => f.DbFieldName, StringComparer.OrdinalIgnoreCase)
-                .FirstOrDefault(g => g.Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1);
-            if (null != copied) throw new InvalidOperationException($"{typeof(T).FullName}: the columns"
-                + $" {string.Join(", ", copied)} are mapped by the same property name {copied.Key}.");
+            // e.g. a copied map with the nameof of another property would silently load the value of the other column; but two
+            // properties of a query result can have the same column, see FieldMapBuilder.WithAlias, and the key can also be a field
+            var copied = _readFields.Select(f => (f.PropName, f.Alias, f.DbFieldName))
+                .Concat(_readLookupFields.Select(f => (f.PropName, f.Alias, f.DbFieldName)))
+                .Append((PropName: string.Empty, Alias: _identity.PrimaryKeyPropName, DbFieldName: _identity.PrimaryKeyFieldName))
+                .Where(f => f.Alias.Length > 0)
+                .GroupBy(f => f.Alias, StringComparer.OrdinalIgnoreCase)
+                .FirstOrDefault(g => g.Any(f => f.DbFieldName.Length < 1 && g.Count(o => o.PropName == f.PropName) > 1)
+                    || g.Select(f => f.DbFieldName).Where(c => c.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1);
+            if (null != copied) throw new InvalidOperationException($"{typeof(T).FullName}: {copied.Key} is mapped"
+                + $" {copied.Count()} times. One of the maps is most likely a copy with the name of the wrong property.");
+
+            _updateScopes = _fields.Select(f => f.UpdateScope).Concat(_lookupFields.Select(f => f.UpdateScope))
+                .Concat(_children.Select(c => c.UpdateScope)).Append(_identity.PrimaryKeyUpdateScope)
+                .Where(s => s.HasValue).Select(s => s.Value).Distinct().ToArray();
 
             // (0 & scope) is always 0
-            if (_identity.ScopeIsFlag && (_fields.Any(f => f.UpdateScope == 0) || _lookupFields.Any(f => f.UpdateScope == 0)))
-                throw new InvalidOperationException($"{typeof(T).FullName}: a field with the update scope 0 would never be"
-                    + " updated, because the scopes are flags. Use 1, 2, 4 etc.");
+            if (_identity.ScopeIsFlag && _updateScopes.Contains(0))
+                throw new InvalidOperationException($"{typeof(T).FullName}: a field or a child with the update scope 0 would"
+                    + " never be updated, because the scopes are flags. Use 1, 2, 4 etc.");
 
             _insertedAt = _fields.FirstOrDefault(f => f.GetType() == typeof(FieldMapInsertedAt<T>)) as FieldMapInsertedAt<T>;
             _insertedBy = _fields.FirstOrDefault(f => f.GetType() == typeof(FieldMapInsertedBy<T>)) as FieldMapInsertedBy<T>;
@@ -383,7 +390,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
             if (null == instance) throw new ArgumentNullException(nameof(instance));
 
             var result = _fields.Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Insert)).
-                Select(f => f.CheckRequired(f.GetParam(instance))).ToList();
+                Select(f => f.GetParamToSave(instance)).ToList();
             result.AddRange(_lookupFields.Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Insert)).
                 Select(f => f.GetParam(instance)).ToList());
             if (!_identity.PrimaryKeyAutoIncrement) result.Add(_identity.GetPrimaryKeyParamForInsert(instance));
@@ -461,6 +468,23 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         }
 
         /// <summary>
+        /// Checks that an update scope is not a combination of scopes, unless the map says that they are flags. Otherwise only
+        /// the fields without a scope would be saved, e.g. those of the last update, and it would look like a success.
+        /// </summary>
+        /// <param name="scope">a requested update scope</param>
+        internal void CheckUpdateScope(int? scope)
+        {
+            // a child gets the scope of its parent
+            if (null == scope || _identity.ScopeIsFlag || _updateScopes.Contains(scope.Value)
+                || !ParentIdFieldName.IsNullOrWhiteSpace()) return;
+
+            var parts = _updateScopes.Where(s => (s & scope) == s && s != 0).ToList();
+            if (parts.Count > 1 && parts.Aggregate((r, s) => r | s) == scope) throw new ArgumentException(
+                $"{scope} is a combination of the update scopes {string.Join(", ", parts)} of {typeof(T).FullName},"
+                + " but its map does not say that the scopes are flags.", nameof(scope));
+        }
+
+        /// <summary>
         /// Gets a value indicating whether there is anything to update within the scope.
         /// </summary>
         /// <param name="scope">a <see cref="OrmFieldMapBase{T}.UpdateScope">scope</see> of the update operation;
@@ -487,7 +511,7 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
 
             result.AddRange(_fields.Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Update)
                     && f.UpdateScope.IsInUpdateScope(scope, _identity.ScopeIsFlag))
-                .Select(f => f.CheckRequired(f.GetParam(instance))));
+                .Select(f => f.GetParamToSave(instance)));
             result.AddRange(_lookupFields.Where(f => f.PersistenceType.HasFlag(FieldPersistenceType.Update)
                     && f.UpdateScope.IsInUpdateScope(scope, _identity.ScopeIsFlag))
                 .Select(f => f.GetParam(instance)));

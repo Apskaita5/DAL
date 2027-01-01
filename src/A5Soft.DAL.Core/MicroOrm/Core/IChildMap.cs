@@ -9,6 +9,10 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
     /// <typeparam name="TParent">a type of parent entity</typeparam>
     public interface IChildMap<in TParent> where TParent : class
     {
+        /// <summary>
+        /// Gets an update scope that saves the child, null if every scope does.
+        /// </summary>
+        int? UpdateScope { get; }
 
         /// <summary>
         /// Loads child field data from a database.
@@ -32,6 +36,5 @@ namespace A5Soft.DAL.Core.MicroOrm.Core
         /// <param name="scopeIsFlag">whether the scope is a (enum) bit flag</param>
         /// <param name="service">a MicroOrm service instance to use for saving child data</param>
         Task SaveChildAsync(TParent instance, object parentId, string userId, int? scope, bool scopeIsFlag, IOrmService service);
-
     }
 }

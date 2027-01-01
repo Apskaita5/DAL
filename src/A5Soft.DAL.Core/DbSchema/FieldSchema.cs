@@ -1,4 +1,5 @@
-﻿using System;
+﻿using A5Soft.DAL.Core.MicroOrm;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -285,6 +286,29 @@ namespace A5Soft.DAL.Core.DbSchema
 
 
         /// <summary>
+        /// Gets an error of the foreign key, e.g. of the referenced field; null if there is none. Without the check SQLite
+        /// would not notice it until a row is inserted or deleted, and MySql would stop in the middle of an upgrade.
+        /// </summary>
+        /// <param name="tables">all the tables that the field can reference</param>
+        public string GetForeignKeyError(IEnumerable<TableSchema> tables)
+        {
+            if (null == tables) throw new ArgumentNullException(nameof(tables));
+            if (_indexType != IndexType.ForeignKey && _indexType != IndexType.ForeignPrimary) return null;
+
+            var refField = tables.FirstOrDefault(t => t.Name.EqualsByConvention(_refTable))?.Fields
+                .FirstOrDefault(f => f.Name.EqualsByConvention(_refField));
+
+            if (null == refField) return $"The foreign key {_indexName} references {_refTable}.{_refField}, which does not exist.";
+            if (refField.IndexType != IndexType.Primary && refField.IndexType != IndexType.ForeignPrimary
+                && refField.IndexType != IndexType.Unique) return $"The foreign key {_indexName} references"
+                + $" {_refTable}.{_refField}, which is neither a primary key nor has a unique index.";
+            if (_notNull && (_onDeleteForeignKey == ForeignKeyActionType.SetNull
+                || _onUpdateForeignKey == ForeignKeyActionType.SetNull)) return $"The foreign key {_indexName} would set"
+                + $" {_name} to null, but the field cannot be null.";
+            return null;
+        }
+
+        /// <summary>
         /// Gets the description of all the data errors for the DbFieldSchema instance.
         /// </summary>
         public string GetDataErrorsString()
@@ -309,6 +333,8 @@ namespace A5Soft.DAL.Core.DbSchema
         /// </summary>
         public void SetSafeIndexName(string tableName)
         {
+            if (tableName.IsNullOrWhiteSpace()) throw new ArgumentNullException(nameof(tableName));
+
             if (_indexType == IndexType.ForeignKey || _indexType == IndexType.ForeignPrimary)
                 _indexName = $"{tableName.Trim().ToLowerInvariant()}_{_name.Trim().ToLowerInvariant()}_fk";
             if (_indexType == IndexType.Simple || _indexType == IndexType.Unique)

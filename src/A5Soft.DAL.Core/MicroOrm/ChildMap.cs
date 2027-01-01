@@ -10,6 +10,9 @@ namespace A5Soft.DAL.Core.MicroOrm
     /// is persisted in a database;
     /// instances per field type should be added to a business type as a static field
     /// </summary>
+    /// <remarks>If the property is set to null or to another child, the old child is not deleted, i.e. it would be loaded again,
+    /// and two children are an error when the parent is loaded. Delete it by <see cref="IOrmService.ExecuteDeleteAsync{T}(T, bool)"/>
+    /// in the same transaction.</remarks>
     /// <typeparam name="TParent">type of parent class</typeparam>
     /// <typeparam name="TChild">type of child class</typeparam>
     public sealed class ChildMap<TParent, TChild> : IChildMap<TParent> where TParent : class where TChild : class
@@ -21,7 +24,7 @@ namespace A5Soft.DAL.Core.MicroOrm
         /// <param name="allowNull">whether the child could be null</param>
         /// <param name="valueGetter">a method to get a value of the mapped field for a class instance</param>
         /// <param name="valueSetter">a method to set a value of the mapped field for a class instance</param>
-        /// <param name="isNewGetter">a method to get a value of the mapped field for a class instance</param>
+        /// <param name="isNewGetter">a method to get a value indicating whether the child is a new entity (i.e. insert vs. update)</param>
         /// <param name="persistenceType">a value indicating how a field value (child entity) is persisted in the database</param>
         /// <param name="updateScope">an update scope that updates the property value (child entity) in database
         /// Update scopes are application defined enums that convert nicely to int, e.g. Financial, Depreciation etc.

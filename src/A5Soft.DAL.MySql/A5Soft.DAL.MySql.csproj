@@ -2,15 +2,35 @@
 
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
-    <Authors>Marius Dagys</Authors>
-    <Company></Company>
-    <Description>MySql implementation of simple ORM for use in my apps in order to avoid external dependencies.</Description>
-    <Copyright>© Marius Dagys 2021</Copyright>
-    <PackageProjectUrl>https://github.com/Apskaita5/DAL</PackageProjectUrl>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-    <PackageTags>orm</PackageTags>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- members and parameters without a description -->
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
   </PropertyGroup>
+
+  <PropertyGroup>
+    <Version>2.0.0</Version>
+    <Authors>Marius Dagys</Authors>
+    <Copyright>© Marius Dagys 2021-2026</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/Apskaita5/DAL</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Apskaita5/DAL.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>PACKAGE.md</PackageReadmeFile>
+    <PackageReleaseNotes>Update all the A5Soft.DAL packages together, 1.0.0 and 2.0.0 cannot be mixed. ISqlAgent.UseTransactionPerInstance is removed. SQLite uses Microsoft.Data.Sqlite instead of System.Data.SQLite. New: fluent maps and schemas, database upgrades by code, encryption of SQLite databases, health monitoring, kinds of SQL errors.</PackageReleaseNotes>
+    <Description>MySql implementation of A5Soft.DAL, a small micro ORM and SQL layer. Uses MySqlConnector.</Description>
+    <PackageTags>orm micro-orm sql database mysql</PackageTags>
+  </PropertyGroup>
+
+  <!-- Symbols for debugging. The source code is found on GitHub by the commit (needs .NET SDK 8 or later). -->
+  <PropertyGroup>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\PACKAGE.md" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="MySqlConnector" Version="3.1.0" />
@@ -18,10 +38,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\A5Soft.DAL.Core\A5Soft.DAL.Core.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Folder Include="Properties\" />
   </ItemGroup>
 
 </Project>

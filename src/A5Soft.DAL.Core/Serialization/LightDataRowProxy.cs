@@ -4,11 +4,11 @@ using System.Runtime.Serialization;
 namespace A5Soft.DAL.Core.Serialization
 {
     /// <summary>
-    /// A data proxy class used to serialize LightDataRow.
+    /// A data proxy class used to serialize LightDataRow. Public, because otherwise XmlSerializer could not use it.
     /// </summary>
     [Serializable]
     [DataContract(Name = "row", Namespace = "")]
-    internal sealed class LightDataRowProxy
+    public sealed class LightDataRowProxy
     {
         /// <summary>
         /// Gets or sets the values as text, see <see cref="SerializedValue"/>.

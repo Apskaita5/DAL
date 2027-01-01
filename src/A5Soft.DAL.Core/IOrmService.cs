@@ -23,6 +23,15 @@ namespace A5Soft.DAL.Core
 
 
         /// <summary>
+        /// Checks all the custom maps: their properties, the tables and the fields in the database and the tokens of their
+        /// queries. Otherwise a mistake is only found when an object of the type is loaded or saved for the first time.
+        /// Call it in a test or when the app starts, after the upgrade of the database.
+        /// </summary>
+        /// <param name="cancellationToken">a cancellation token (if any)</param>
+        /// <exception cref="AggregateException">all the mistakes that were found</exception>
+        Task CheckMapsAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Fetches a business object of type T by its primary key using integrated micro ORM.
         /// </summary>
         /// <typeparam name="T">a type of a business object to fetch</typeparam>
@@ -37,7 +46,8 @@ namespace A5Soft.DAL.Core
         /// Fetches a list of child business objects of type T by parent entity id using integrated micro ORM.
         /// </summary>
         /// <typeparam name="T">a type of a (child) business objects to fetch</typeparam>
-        /// <param name="parentId">parent key value; null for those that do not have a parent</param>
+        /// <param name="parentId">parent key value, e.g. a Guid, not its text (it would find nothing); null for those that
+        /// do not have a parent</param>
         /// <param name="cancellationToken">a cancellation token (if any)</param>
         Task<List<T>> FetchChildEntitiesAsync<T>(object parentId, CancellationToken cancellationToken = default) where T : class;
 
@@ -267,8 +277,9 @@ namespace A5Soft.DAL.Core
         /// different update scopes (different collections of properties) as an ENUM
         /// which nicely converts into int.</param>
         /// <returns>a number of rows updated, without the children; zero means that the object is not saved, i.e. it does not
-        /// exist in the database any more, or nothing belongs to the scope, e.g. because several scopes are combined, but
-        /// the map is not told that they are flags (see <see cref="MicroOrm.Core.OrmIdentityMapBase{T}.ScopeIsFlag"/>)</returns>
+        /// exist in the database any more, or nothing belongs to the scope</returns>
+        /// <exception cref="ArgumentException">Several scopes are combined, but the map does not say that they are flags,
+        /// see <see cref="MicroOrm.Core.OrmIdentityMapBase{T}.ScopeIsFlag"/>.</exception>
         /// <remarks>A changed child that does not exist in the database any more is silently not saved.
         /// Never save the same instance again after a failed save, see the remarks of <see cref="IOrmService"/>.</remarks>
         Task<int> ExecuteUpdateAsync<T>(T instance, string userId = null, int? scope = null) where T : class;

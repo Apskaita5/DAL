@@ -199,6 +199,21 @@ namespace A5Soft.DAL.Core.DbSchema
                 .ToList();
         }
 
+        /// <summary>
+        /// Gets errors of all the foreign keys, see <see cref="FieldSchema.GetForeignKeyError"/>. They are not a part of
+        /// <see cref="GetDataErrors"/>, because the tables of a plugin can reference those of the main app.
+        /// </summary>
+        /// <param name="otherTables">the other tables of the database (if any)</param>
+        public List<string> GetForeignKeyErrors(IEnumerable<TableSchema> otherTables = null)
+        {
+            var tables = _tables.Concat(otherTables ?? Array.Empty<TableSchema>()).ToList();
+
+            return _tables.SelectMany(t => t.Fields)
+                .Select(f => f.GetForeignKeyError(tables))
+                .Where(e => null != e)
+                .ToList();
+        }
+
         #endregion
 
         /// <summary>

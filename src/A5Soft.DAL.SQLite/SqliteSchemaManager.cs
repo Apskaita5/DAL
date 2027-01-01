@@ -52,11 +52,17 @@ namespace A5Soft.DAL.SQLite
         /// </summary>
         /// <param name="schema">a DbSchema to use for the new database</param>
         /// <exception cref="ArgumentException">Database schema should contain at least one table.</exception>
-        public override Task CreateDatabaseAsync(Schema schema)
+        /// <exception cref="InvalidOperationException">The file already contains tables.</exception>
+        public override async Task CreateDatabaseAsync(Schema schema)
         {
             CheckSchema(schema);
+            // otherwise the tables would be added to a database of another app, if the path is wrong
+            if (await Agent.DatabaseExistsAsync().ConfigureAwait(false)
+                && !await Agent.DatabaseEmptyAsync().ConfigureAwait(false)) throw new InvalidOperationException(
+                $"Database {Agent.CurrentDatabase} already exists.");
 
-            return ExecuteUpgradeAsync(schema.GetTablesInCreateOrder().SelectMany(GetCreateTableStatements).ToArray());
+            await ExecuteUpgradeAsync(schema.GetTablesInCreateOrder().SelectMany(GetCreateTableStatements).ToArray())
+                .ConfigureAwait(false);
         }
 
         /// <inheritdoc />
@@ -110,6 +116,10 @@ namespace A5Soft.DAL.SQLite
             if (duplicates.Count > 0) throw new ArgumentException("SQLite needs index names that are unique within the"
                 + $" database, but these are not: {string.Join(", ", duplicates)}. Change them, e.g. by"
                 + " Schema.SetSafeIndexNames.", nameof(schema));
+            // SQLite does not notice a wrong name until a row is inserted
+            var foreignKeyErrors = schema.GetForeignKeyErrors();
+            if (foreignKeyErrors.Count > 0) throw new ArgumentException(
+                string.Join(Environment.NewLine, foreignKeyErrors), nameof(schema));
         }
 
         private void CheckNoTransaction(string action)
@@ -205,7 +215,7 @@ namespace A5Soft.DAL.SQLite
             var result = new FieldSchema
             {
                 Name = row.GetString("FIELD_NAME"),
-                DataType = GetDataType(nativeType[0], GetFieldKey(row)),
+                DataType = GetDataType(nativeType[0]),
                 // not a number for e.g. DECIMAL(10, 2) in a table that was made by hand
                 Length = nativeType.Length > 1 && int.TryParse(nativeType[1], out var length) ? length : 0,
                 NotNull = row.GetInt32("NOT_NULL") > 0,
@@ -236,9 +246,11 @@ namespace A5Soft.DAL.SQLite
             return result;
         }
 
-        private static DbDataType GetDataType(string nativeType, string fieldName)
+        private static DbDataType GetDataType(string nativeType)
         {
-            switch (nativeType.Trim().ToUpperInvariant())
+            var type = nativeType.Trim().ToUpperInvariant();
+
+            switch (type)
             {
                 case "BLOB": return DbDataType.Blob;
                 case "DATE": return DbDataType.Date;
@@ -256,9 +268,15 @@ namespace A5Soft.DAL.SQLite
                 case "TINYINT": return DbDataType.IntegerTiny;
                 case "TEXT": return DbDataType.Text;
                 case "VARCHAR": return DbDataType.VarChar;
-                default: throw new NotSupportedException(
-               $"SQLite database data type {nativeType} of the field {fieldName} is unknown.");
             }
+
+            // a field that was added by an SQL statement; SQLite accepts any name of a type and decides by the same rules how
+            // the values are stored, i.e. they stay the same if the table is replaced
+            if (type.Contains("INT")) return DbDataType.IntegerBig;
+            if (type.Contains("CHAR") || type.Contains("CLOB") || type.Contains("TEXT")) return DbDataType.Text;
+            if (type.Contains("BLOB") || type.Length < 1) return DbDataType.Blob;
+            if (type.Contains("REAL") || type.Contains("FLOA") || type.Contains("DOUB")) return DbDataType.Double;
+            return DbDataType.Decimal;
         }
 
         private static ForeignKeyActionType GetActionType(string rule)
@@ -370,6 +388,13 @@ namespace A5Soft.DAL.SQLite
         /// The end of the replacement of a table, i.e. all the indexes that a schema describes are created already.
         /// </summary>
         internal const string ReplaceTableEnd = "PRAGMA legacy_alter_table = OFF;";
+
+        /// <inheritdoc />
+        /// <remarks>If another instance of the app has already changed the version, the new one is null, which is an error,
+        /// i.e. nothing is changed twice.</remarks>
+        protected override string GetVersionStatement(string app, int? version, int newVersion)
+            => null == version ? base.GetVersionStatement(app, version, newVersion)
+                : $"UPDATE {VersionTableName} SET version = CASE version WHEN {version} THEN {newVersion} END WHERE app = '{app}';";
 
         /// <inheritdoc />
         protected override List<string> GetCreateTableStatements(TableSchema table)
@@ -549,6 +574,7 @@ namespace A5Soft.DAL.SQLite
                 case DbDataType.Text:
                 case DbDataType.TextMedium:
                 case DbDataType.TextLong: return "TEXT";
+                case DbDataType.BlobGuid:
                 case DbDataType.BlobTiny:
                 case DbDataType.Blob:
                 case DbDataType.BlobMedium:
@@ -570,6 +596,7 @@ namespace A5Soft.DAL.SQLite
                 case DbDataType.TimeStamp: return $"'{DateTime.UtcNow:yyyy'-'MM'-'dd HH':'mm':'ss}'";
                 case DbDataType.Time: return $"'{DateTime.UtcNow:HH':'mm':'ss}'";
                 case DbDataType.Enum: return $"'{field.EnumValues.Split(',')[0].Trim().Replace("'", "''")}'";
+                case DbDataType.BlobGuid: return $"X'{Guid.Empty:N}'";
                 case DbDataType.BlobTiny:
                 case DbDataType.Blob:
                 case DbDataType.BlobMedium:
@@ -598,6 +625,11 @@ namespace A5Soft.DAL.SQLite
         private string Quote(string name) => $"`{name.ToConventional(Agent)}`";
 
         #endregion
+
+        /// <inheritdoc />
+        /// <remarks>Performance. A copy takes about 20 % less time than with a single row. With many rows it takes longer,
+        /// because the provider searches for every parameter by its name.</remarks>
+        protected override int RowsPerInsert => 8;
 
         /// <summary>
         /// Postpones foreign key checks until the end of the current transaction.

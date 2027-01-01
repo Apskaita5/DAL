@@ -132,6 +132,11 @@ namespace A5Soft.DAL.Core.DbSchema.Fluent
         public FieldBuilder BlobLong() => AddField(DbDataType.BlobLong);
 
         /// <summary>
+        /// See <see cref="DbDataType.BlobGuid"/>.
+        /// </summary>
+        public FieldBuilder BlobGuid() => AddField(DbDataType.BlobGuid);
+
+        /// <summary>
         /// See <see cref="DbDataType.Enum"/>.
         /// </summary>
         /// <param name="values">all the allowed values</param>
